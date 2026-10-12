@@ -156,6 +156,8 @@ class AcademicNote(SQLModel, table=True):
     content: str
     semester: str | None = None
     course_id: int | None = Field(default=None, foreign_key="academiccourse.id")
+    subject: str = Field(default="Uncategorized", max_length=120)
+    topic: str = Field(default="Uncategorized", max_length=200)
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -181,6 +183,8 @@ class AcademicAttachment(SQLModel, table=True):
     note_id: int | None = Field(default=None, foreign_key="academicnote.id")
     semester: str | None = Field(default=None, max_length=100)
     course_id: int | None = Field(default=None, foreign_key="academiccourse.id")
+    subject: str = Field(default="Uncategorized", max_length=120)
+    topic: str = Field(default="Uncategorized", max_length=200)
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -192,6 +196,8 @@ class AcademicAttachmentRead(SQLModel):
     note_id: int
     semester: str | None
     course_id: int | None
+    subject: str | None
+    topic: str | None
     created_at: datetime
 
 
@@ -349,6 +355,8 @@ class AcademicNoteCreate(SQLModel):
     content: str = Field(min_length=1, max_length=1_000_000)
     semester: str | None = Field(default=None, max_length=100)
     course_id: int | None = None
+    subject: str = Field(default="Uncategorized", max_length=120)
+    topic: str = Field(default="Uncategorized", max_length=200)
 
 
 class SemesterCreate(SQLModel):
@@ -393,3 +401,5 @@ class AttachmentCreate(SQLModel):
     title: str | None = Field(default=None, max_length=200)
     semester: str | None = Field(default=None, max_length=100)
     course_id: int | None = None
+    subject: str = Field(default="Uncategorized", max_length=120)
+    topic: str = Field(default="Uncategorized", max_length=200)

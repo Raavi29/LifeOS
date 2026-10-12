@@ -101,6 +101,8 @@ def export_json(destination: Path) -> Path:
                     "note_id": attachment.note_id,
                     "semester": attachment.semester,
                     "course_id": attachment.course_id,
+                    "subject": attachment.subject,
+                    "topic": attachment.topic,
                     "created_at": attachment.created_at.isoformat(),
                 }
                 for attachment in session.exec(select(AcademicAttachment)).all()

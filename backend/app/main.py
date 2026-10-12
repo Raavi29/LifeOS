@@ -126,6 +126,8 @@ def create_attachment(
         content=f"Binary attachment stored locally: {payload.filename}",
         semester=payload.semester,
         course_id=payload.course_id,
+        subject=payload.subject,
+        topic=payload.topic,
     )
     session.add(note)
     session.flush()
@@ -137,6 +139,8 @@ def create_attachment(
         note_id=note.id,
         semester=payload.semester,
         course_id=payload.course_id,
+        subject=payload.subject,
+        topic=payload.topic,
     )
     session.add(attachment)
     session.commit()

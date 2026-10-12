@@ -32,7 +32,7 @@ npm run lint
 
 The API accepts date/time values as ISO 8601 strings. Instants should include a UTC offset, for example `2026-10-13T12:30:00Z`. The local SQLite database is created at `data\lifeos.db` and is excluded from Git.
 
-The persistence layer records schema version 9 and includes integrity-checked backup,
+The persistence layer records schema version 10 and includes integrity-checked backup,
 portable JSON export, and atomic restore helpers. Restore requires a new destination
 path; it will not overwrite an existing database implicitly. The live SQLite file must
 not be synchronized directly between devices.
@@ -72,6 +72,11 @@ notifications while the browser is closed.
 The academics workspace supports a persistent semester registry, semester-labelled courses,
 study topics linked to the shared task core, assignment/exam tracking linked to courses and
 optional shared tasks or deadlines, and local uploads of text, images, PDFs, presentations,
-documents, spreadsheets, archives, and other files up to 15 MB. Binary files are preserved
+documents, spreadsheets, archives, and other files up to 15 MB. Every uploaded note or file records a subject and topic for organization. Binary files are preserved
 in SQLite and can be downloaded with their original media type; automatic OCR, document
 parsing, transcription, and key-point extraction are not implemented yet.
+
+The planned agent layer will load user-provided skill/instruction packs as versioned,
+untrusted configuration and require review before writing notes or external content.
+Microsoft OneNote synchronization is not enabled yet; adding it requires an explicit
+Microsoft Graph sign-in flow and notebook/page mapping rather than storing credentials locally.
