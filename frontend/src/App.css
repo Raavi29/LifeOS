@@ -50,6 +50,7 @@ h2 { margin: 0; font-size: 22px; letter-spacing: -.03em; }
 .academic-chip.completed { background: var(--line); color: var(--muted); text-decoration: line-through; }
 .note-upload-form { display: grid; grid-template-columns: auto 1fr 1fr auto; align-items: center; gap: 8px; margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .note-upload-form input { min-width: 0; border: 1px solid var(--line); border-radius: 7px; padding: 8px; }
+.semester-form { margin-top: 8px; }
 .notes-list { margin-top: 18px; }
 .notes-list details { border-top: 1px solid #edf2ee; padding: 10px 0; font-size: 13px; }
 .notes-list summary { cursor: pointer; }

@@ -8,7 +8,7 @@ Last reviewed: 2026-10-13
 
 The repository has a React/Vite frontend, a FastAPI/SQLModel backend, a local SQLite
 path, a connected task/deadline dashboard, reproducible backend dependencies, and
-focused backend API tests. The persistence layer now records schema version 7 and
+focused backend API tests. The persistence layer now records schema version 8 and
 provides integrity-checked SQLite backup, portable JSON export, and atomic restore
 helpers with overwrite protection.
 
@@ -16,7 +16,7 @@ helpers with overwrite protection.
 
 - Git branch: `master`
 - Git history: one initial scaffold commit
-- Backend tests: `17 passed` with `.\.venv\Scripts\python.exe -m pytest backend\tests -q`
+- Backend tests: `21 passed` with `.\.venv\Scripts\python.exe -m pytest backend\tests -q`
 - Frontend build: passed with `npm run build`
 - Frontend lint: passed without warnings
 - `git diff --check`: passed
@@ -50,12 +50,13 @@ helpers with overwrite protection.
 - Explicit in-app reminders with task/deadline links and dismiss actions
 - Initial academics workspace for semester-labelled courses and study topics linked to tasks
 - Local text/Markdown/JSON note upload and semester organisation
+- Persistent semester registry with duplicate protection
 - Academic course completion and study-topic status progression
 - Sidebar navigation for all implemented dashboard sections; unavailable workspaces remain clearly marked Planned
 
 ## Known limitations
 
-- Schema transitions through version 6 are implemented; future schema changes require a
+- Schema transitions through version 8 are implemented; future schema changes require a
   named migration step and compatibility test.
 - Backup/export/restore helpers and a documented user-facing PowerShell CLI exist.
 - No background/closed-browser notification delivery or full domain workspaces.
