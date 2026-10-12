@@ -184,6 +184,21 @@ export interface ExamPreparation {
   updated_at: string
 }
 
+export interface ExtracurricularRecord {
+  id: number
+  title: string
+  organization: string
+  category: string
+  role: string | null
+  status: 'planned' | 'active' | 'paused' | 'completed'
+  start_date: string | null
+  end_date: string | null
+  notes: string | null
+  source_url: string | null
+  created_at: string
+  updated_at: string
+}
+
 const api = async <T>(path: string, options?: RequestInit): Promise<T> => {
   const response = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json', ...options?.headers },
@@ -298,6 +313,18 @@ export const createExamPreparation = (payload: { exam_name: string; subject: str
   api<ExamPreparation>('/exam-preparation', { method: 'POST', body: JSON.stringify(payload) })
 export const updateExamPreparation = (id: number, status: ExamPreparation['status']) =>
   api<ExamPreparation>(`/exam-preparation/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
+export const getExtracurriculars = () => api<ExtracurricularRecord[]>('/extracurriculars')
+export const createExtracurricular = (payload: {
+  title: string
+  organization: string
+  category?: string
+  role?: string
+  start_date?: string
+  end_date?: string
+  notes?: string
+}) => api<ExtracurricularRecord>('/extracurriculars', { method: 'POST', body: JSON.stringify(payload) })
+export const updateExtracurricular = (id: number, status: ExtracurricularRecord['status']) =>
+  api<ExtracurricularRecord>(`/extracurriculars/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
 export const createEvent = (payload: {
   title: string
   start_at: string

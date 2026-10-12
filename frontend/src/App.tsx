@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { archiveTask, createAssessment, createAttachment, createAgentRun, createAgentSkill, createCourse, createDeadline, createEvent, createNote, createOpportunity, createProject, createReminder, createResearch, createSemester, createStudyItem, createTask, createExamPreparation, deleteEvent, dismissReminder, getAssessments, getAttachments, getAgentRuns, getAgentSkills, getCourses, getDeadlines, getEvents, getExamPreparation, getNotes, getOpportunities, getProjects, getReminders, getResearch, getSemesters, getStudyItems, getTasks, updateAssessment, updateAgentSkill, updateDeadline, updateOpportunity, updateProject, updateResearch, updateExamPreparation, updateStudyItem, updateCourse, updateTask } from './api'
-import type { AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentRun, AgentSkill, CalendarEvent, Deadline, ExamPreparation, Opportunity, Project, ResearchRecord, Reminder, StudyItem, Task } from './api'
+import { archiveTask, createAssessment, createAttachment, createAgentRun, createAgentSkill, createCourse, createDeadline, createEvent, createNote, createOpportunity, createProject, createReminder, createResearch, createSemester, createStudyItem, createTask, createExamPreparation, createExtracurricular, deleteEvent, dismissReminder, getAssessments, getAttachments, getAgentRuns, getAgentSkills, getCourses, getDeadlines, getEvents, getExamPreparation, getExtracurriculars, getNotes, getOpportunities, getProjects, getReminders, getResearch, getSemesters, getStudyItems, getTasks, updateAssessment, updateAgentSkill, updateDeadline, updateOpportunity, updateProject, updateResearch, updateExamPreparation, updateExtracurricular, updateStudyItem, updateCourse, updateTask } from './api'
+import type { AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentRun, AgentSkill, CalendarEvent, Deadline, ExamPreparation, ExtracurricularRecord, Opportunity, Project, ResearchRecord, Reminder, StudyItem, Task } from './api'
 import './App.css'
 
 type TaskFilter = 'all' | 'todo' | 'in_progress' | 'done'
@@ -26,6 +26,7 @@ function App() {
   const [opportunities, setOpportunities] = useState<Opportunity[]>([])
   const [research, setResearch] = useState<ResearchRecord[]>([])
   const [examPreparation, setExamPreparation] = useState<ExamPreparation[]>([])
+  const [extracurriculars, setExtracurriculars] = useState<ExtracurricularRecord[]>([])
   const [filter, setFilter] = useState<TaskFilter>('all')
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskPriority, setNewTaskPriority] = useState('2')
@@ -70,6 +71,11 @@ function App() {
   const [newExamSubject, setNewExamSubject] = useState('')
   const [newExamTarget, setNewExamTarget] = useState('')
   const [newExamAction, setNewExamAction] = useState('')
+  const [newActivityTitle, setNewActivityTitle] = useState('')
+  const [newActivityOrganization, setNewActivityOrganization] = useState('')
+  const [newActivityCategory, setNewActivityCategory] = useState('club')
+  const [newActivityRole, setNewActivityRole] = useState('')
+  const [newActivityStart, setNewActivityStart] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingTitle, setEditingTitle] = useState('')
   const [editingPriority, setEditingPriority] = useState('2')
@@ -84,8 +90,8 @@ function App() {
     setLoading(true)
     setError(null)
     try {
-      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData, attachmentData, skillData, runData, opportunityData, researchData, examData] = await Promise.all([
-        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(), getAttachments(), getAgentSkills(), getAgentRuns(), getOpportunities(), getResearch(), getExamPreparation(),
+      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData, attachmentData, skillData, runData, opportunityData, researchData, examData, activityData] = await Promise.all([
+        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(), getAttachments(), getAgentSkills(), getAgentRuns(), getOpportunities(), getResearch(), getExamPreparation(), getExtracurriculars(),
       ])
       setTasks(taskData)
       setDeadlines(deadlineData)
@@ -103,6 +109,7 @@ function App() {
       setOpportunities(opportunityData)
       setResearch(researchData)
       setExamPreparation(examData)
+      setExtracurriculars(activityData)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load LIFEOS data.')
     } finally {
@@ -548,6 +555,40 @@ function App() {
     }
   }
 
+  const handleCreateActivity = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!newActivityTitle.trim() || !newActivityOrganization.trim()) return
+    try {
+      const activity = await createExtracurricular({
+        title: newActivityTitle.trim(),
+        organization: newActivityOrganization.trim(),
+        category: newActivityCategory.trim() || 'club',
+        role: newActivityRole.trim() || undefined,
+        start_date: newActivityStart ? new Date(newActivityStart).toISOString() : undefined,
+      })
+      setExtracurriculars((current) => [activity, ...current])
+      setNewActivityTitle('')
+      setNewActivityOrganization('')
+      setNewActivityRole('')
+      setNewActivityStart('')
+      setNotice('Extracurricular activity added.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save extracurricular activity.')
+    }
+  }
+
+  const handleActivityStatus = async (activity: ExtracurricularRecord) => {
+    const statuses: ExtracurricularRecord['status'][] = ['planned', 'active', 'paused', 'completed']
+    const nextStatus = statuses[(statuses.indexOf(activity.status) + 1) % statuses.length]
+    try {
+      const updated = await updateExtracurricular(activity.id, nextStatus)
+      setExtracurriculars((current) => current.map((item) => item.id === updated.id ? updated : item))
+      setNotice('Extracurricular status updated.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update extracurricular status.')
+    }
+  }
+
   const handleStudyStatus = async (item: StudyItem) => {
     const nextStatus = item.status === 'completed' ? 'planned' : item.status === 'planned' ? 'in_progress' : 'completed'
     try {
@@ -603,6 +644,7 @@ function App() {
           <a className="nav-item" href="#academics"><span className="status-dot online" />Academics <small>Open</small></a>
           <a className="nav-item" href="#career"><span className="status-dot online" />Career & resume <small>Open</small></a>
           <a className="nav-item" href="#research"><span className="status-dot online" />Research <small>Open</small></a>
+          <a className="nav-item" href="#extracurriculars"><span className="status-dot online" />Clubs & activities <small>Open</small></a>
           <a className="nav-item" href="#exams"><span className="status-dot online" />Exam prep <small>Open</small></a>
           {['Writing assistant'].map((item) => (
             <div className="planned-item" key={item} aria-disabled="true"><span className="status-dot" />{item}<small>Planned</small></div>
@@ -739,6 +781,19 @@ function App() {
             <button className="primary-button" type="submit" disabled={!newExamName.trim() || !newExamSubject.trim()}>Add plan</button>
           </form>
           {examPreparation.length === 0 ? <p className="state">Track exam subjects, target dates, and the next study action here.</p> : <div className="deadline-list">{examPreparation.slice(0, 8).map((exam) => <article className="deadline" key={exam.id}><div className="deadline-marker" /><div><strong>{exam.exam_name}</strong><p>{exam.subject} · {exam.target_date ? formatDate(exam.target_date) : 'No target date'}</p><small>{exam.next_action ?? 'No next action yet.'}</small></div><button className="filter" onClick={() => void handleExamStatus(exam)}>{exam.status}</button></article>)}</div>}
+        </section>
+        <section className="panel career-panel" id="extracurriculars">
+          <div className="panel-heading"><div><p className="eyebrow">Workspace</p><h2>Clubs & extracurriculars</h2></div><span className="count-badge">{extracurriculars.length}</span></div>
+          <form className="task-form" onSubmit={handleCreateActivity}>
+            <input value={newActivityTitle} onChange={(event) => setNewActivityTitle(event.target.value)} placeholder="Activity or club…" aria-label="Activity or club name" />
+            <input value={newActivityOrganization} onChange={(event) => setNewActivityOrganization(event.target.value)} placeholder="Organization…" aria-label="Activity organization" />
+            <input value={newActivityCategory} onChange={(event) => setNewActivityCategory(event.target.value)} placeholder="Category…" aria-label="Activity category" />
+            <input value={newActivityRole} onChange={(event) => setNewActivityRole(event.target.value)} placeholder="Your role…" aria-label="Activity role" />
+            <label className="sr-only" htmlFor="activity-start">Activity start date</label>
+            <input id="activity-start" type="datetime-local" value={newActivityStart} onChange={(event) => setNewActivityStart(event.target.value)} />
+            <button className="primary-button" type="submit" disabled={!newActivityTitle.trim() || !newActivityOrganization.trim()}>Add activity</button>
+          </form>
+          {extracurriculars.length === 0 ? <p className="state">Track clubs, volunteering, leadership, competitions, and other activities here.</p> : <div className="deadline-list">{extracurriculars.slice(0, 8).map((activity) => <article className="deadline" key={activity.id}><div className="deadline-marker" /><div><strong>{activity.title}</strong><p>{activity.organization} · {activity.category}{activity.role ? ` · ${activity.role}` : ''}</p></div><button className="filter" onClick={() => void handleActivityStatus(activity)}>{activity.status}</button></article>)}</div>}
         </section>
         <section className="panel academics-panel" id="academics">
           <div className="panel-heading"><div><p className="eyebrow">Workspace</p><h2>Academics</h2></div><span className="count-badge">{studyItems.length}</span></div>

@@ -8,7 +8,7 @@ Last reviewed: 2026-10-13
 
 The repository has a React/Vite frontend, a FastAPI/SQLModel backend, a local SQLite
 path, a connected task/deadline dashboard, reproducible backend dependencies, and
-focused backend API tests. The persistence layer now records schema version 10 and
+focused backend API tests. The persistence layer now records schema version 16 and
 provides integrity-checked SQLite backup, portable JSON export, and atomic restore
 helpers with overwrite protection.
 
@@ -57,10 +57,12 @@ helpers with overwrite protection.
 - Optional course links and subject/topic filtering for academic notes
 - Academic course completion and study-topic status progression
 - Sidebar navigation for all implemented dashboard sections; unavailable workspaces remain clearly marked Planned
+- Initial Clubs & Extracurriculars workspace with organization, category, role, dates,
+  notes, source link, and lifecycle status
 
 ## Known limitations
 
-- Schema transitions through version 10 are implemented; future schema changes require a
+- Schema transitions through version 16 are implemented; future schema changes require a
   named migration step and compatibility test.
 - Backup/export/restore helpers and a documented user-facing PowerShell CLI exist.
 - No background/closed-browser notification delivery or full domain workspaces.
