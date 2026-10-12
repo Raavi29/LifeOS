@@ -50,6 +50,7 @@ helpers with overwrite protection.
 - Explicit in-app reminders with task/deadline links and dismiss actions
 - Initial academics workspace for courses and study topics linked to tasks
 - Academic course completion and study-topic status progression
+- Sidebar navigation for all implemented dashboard sections; unavailable workspaces remain clearly marked Planned
 
 ## Known limitations
 

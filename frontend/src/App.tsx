@@ -313,11 +313,14 @@ function App() {
           <a className="nav-item active" href="#dashboard">Overview <span>⌂</span></a>
           <a className="nav-item" href="#tasks">Tasks <span>{openTasks}</span></a>
           <a className="nav-item" href="#deadlines">Deadlines <span>{upcomingDeadlines.length}</span></a>
+          <a className="nav-item" href="#projects">Projects <span>{activeProjects.length}</span></a>
+          <a className="nav-item" href="#calendar">Schedule <span>{upcomingEvents.length}</span></a>
         </nav>
         <div className="sidebar-section">
           <p className="eyebrow">Workspaces</p>
-          {['Career & resume', 'Academics', 'Research', 'Writing assistant'].map((item) => (
-            <div className="planned-item" key={item}><span className="status-dot" />{item}<small>Planned</small></div>
+          <a className="nav-item" href="#academics"><span className="status-dot online" />Academics <small>Open</small></a>
+          {['Career & resume', 'Research', 'Writing assistant'].map((item) => (
+            <div className="planned-item" key={item} aria-disabled="true"><span className="status-dot" />{item}<small>Planned</small></div>
           ))}
         </div>
         <div className="sidebar-footer">Build 0.1 · Tasks foundation</div>

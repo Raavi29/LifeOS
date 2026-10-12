@@ -10,6 +10,7 @@ button { cursor: pointer; }
 .sidebar .eyebrow { color: #91aa9a; margin: 28px 10px 12px; }
 .nav-item, .planned-item { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 8px; color: #b8cbbf; text-decoration: none; font-size: 14px; }
 .nav-item span { margin-left: auto; color: #729383; font-size: 12px; }
+.nav-item small { margin-left: auto; color: #91aa9a; font-size: 10px; }
 .nav-item.active { background: #2e5141; color: #fff; }
 .nav-item:hover { background: #29483a; }
 .planned-item { color: #91aa9a; font-size: 13px; }
