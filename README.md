@@ -96,3 +96,6 @@ closed. It does not invent acceptance probabilities.
 
 The Research & Projects workspace tracks research ideas and active work by area, target
 date, next action, source link, notes, and an explicit lifecycle status.
+
+Competitive Exam Preparation tracks exams by subject, target date, next action, and
+planned/active/paused/completed status.

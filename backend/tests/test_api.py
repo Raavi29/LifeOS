@@ -507,3 +507,21 @@ def test_research_records_support_status_and_next_action(client):
     updated = client.patch(f"/api/research/{record['id']}", json={"status": "active"})
     assert updated.status_code == 200
     assert updated.json()["status"] == "active"
+
+
+def test_exam_preparation_supports_subject_and_status(client):
+    created = client.post(
+        "/api/exam-preparation",
+        json={
+            "exam_name": "GATE",
+            "subject": "Data Structures",
+            "target_date": "2027-02-01T09:00:00Z",
+            "next_action": "Complete graph practice set",
+        },
+    )
+    assert created.status_code == 201
+    exam = created.json()
+    assert client.get("/api/exam-preparation?status=planned").json()[0]["subject"] == "Data Structures"
+    updated = client.patch(f"/api/exam-preparation/{exam['id']}", json={"status": "active"})
+    assert updated.status_code == 200
+    assert updated.json()["status"] == "active"

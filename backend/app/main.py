@@ -41,6 +41,10 @@ from .models import (
     ResearchRecord,
     ResearchStatus,
     ResearchUpdate,
+    ExamPreparation,
+    ExamPreparationCreate,
+    ExamPreparationUpdate,
+    ExamPrepStatus,
     AcademicNote,
     AcademicNoteCreate,
     AcademicSemester,
@@ -342,6 +346,47 @@ def update_research(
     session.commit()
     session.refresh(research)
     return research
+
+
+@app.post("/api/exam-preparation", response_model=ExamPreparation, status_code=201)
+def create_exam_preparation(
+    payload: ExamPreparationCreate,
+    session: Session = Depends(get_session),
+) -> ExamPreparation:
+    exam = ExamPreparation.model_validate(payload)
+    session.add(exam)
+    session.commit()
+    session.refresh(exam)
+    return exam
+
+
+@app.get("/api/exam-preparation", response_model=list[ExamPreparation])
+def list_exam_preparation(
+    status: ExamPrepStatus | None = Query(default=None),
+    session: Session = Depends(get_session),
+) -> list[ExamPreparation]:
+    statement = select(ExamPreparation).order_by(ExamPreparation.target_date, ExamPreparation.created_at.desc())
+    if status is not None:
+        statement = statement.where(ExamPreparation.status == status)
+    return list(session.exec(statement).all())
+
+
+@app.patch("/api/exam-preparation/{exam_id}", response_model=ExamPreparation)
+def update_exam_preparation(
+    exam_id: int,
+    payload: ExamPreparationUpdate,
+    session: Session = Depends(get_session),
+) -> ExamPreparation:
+    exam = session.get(ExamPreparation, exam_id)
+    if exam is None:
+        raise HTTPException(status_code=404, detail="Exam preparation record not found")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(exam, key, value)
+    exam.updated_at = utc_now()
+    session.add(exam)
+    session.commit()
+    session.refresh(exam)
+    return exam
 
 
 @app.post("/api/academics/assessments", response_model=AcademicAssessment, status_code=201)

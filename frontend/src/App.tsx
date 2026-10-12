@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { archiveTask, createAssessment, createAttachment, createAgentRun, createAgentSkill, createCourse, createDeadline, createEvent, createNote, createOpportunity, createProject, createReminder, createResearch, createSemester, createStudyItem, createTask, deleteEvent, dismissReminder, getAssessments, getAttachments, getAgentRuns, getAgentSkills, getCourses, getDeadlines, getEvents, getNotes, getOpportunities, getProjects, getReminders, getResearch, getSemesters, getStudyItems, getTasks, updateAssessment, updateAgentSkill, updateDeadline, updateOpportunity, updateProject, updateResearch, updateStudyItem, updateCourse, updateTask } from './api'
-import type { AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentRun, AgentSkill, CalendarEvent, Deadline, Opportunity, Project, ResearchRecord, Reminder, StudyItem, Task } from './api'
+import { archiveTask, createAssessment, createAttachment, createAgentRun, createAgentSkill, createCourse, createDeadline, createEvent, createNote, createOpportunity, createProject, createReminder, createResearch, createSemester, createStudyItem, createTask, createExamPreparation, deleteEvent, dismissReminder, getAssessments, getAttachments, getAgentRuns, getAgentSkills, getCourses, getDeadlines, getEvents, getExamPreparation, getNotes, getOpportunities, getProjects, getReminders, getResearch, getSemesters, getStudyItems, getTasks, updateAssessment, updateAgentSkill, updateDeadline, updateOpportunity, updateProject, updateResearch, updateExamPreparation, updateStudyItem, updateCourse, updateTask } from './api'
+import type { AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentRun, AgentSkill, CalendarEvent, Deadline, ExamPreparation, Opportunity, Project, ResearchRecord, Reminder, StudyItem, Task } from './api'
 import './App.css'
 
 type TaskFilter = 'all' | 'todo' | 'in_progress' | 'done'
@@ -25,6 +25,7 @@ function App() {
   const [agentRuns, setAgentRuns] = useState<AgentRun[]>([])
   const [opportunities, setOpportunities] = useState<Opportunity[]>([])
   const [research, setResearch] = useState<ResearchRecord[]>([])
+  const [examPreparation, setExamPreparation] = useState<ExamPreparation[]>([])
   const [filter, setFilter] = useState<TaskFilter>('all')
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskPriority, setNewTaskPriority] = useState('2')
@@ -65,6 +66,10 @@ function App() {
   const [newResearchArea, setNewResearchArea] = useState('')
   const [newResearchTarget, setNewResearchTarget] = useState('')
   const [newResearchAction, setNewResearchAction] = useState('')
+  const [newExamName, setNewExamName] = useState('')
+  const [newExamSubject, setNewExamSubject] = useState('')
+  const [newExamTarget, setNewExamTarget] = useState('')
+  const [newExamAction, setNewExamAction] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingTitle, setEditingTitle] = useState('')
   const [editingPriority, setEditingPriority] = useState('2')
@@ -79,8 +84,8 @@ function App() {
     setLoading(true)
     setError(null)
     try {
-      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData, attachmentData, skillData, runData, opportunityData, researchData] = await Promise.all([
-        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(), getAttachments(), getAgentSkills(), getAgentRuns(), getOpportunities(), getResearch(),
+      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData, attachmentData, skillData, runData, opportunityData, researchData, examData] = await Promise.all([
+        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(), getAttachments(), getAgentSkills(), getAgentRuns(), getOpportunities(), getResearch(), getExamPreparation(),
       ])
       setTasks(taskData)
       setDeadlines(deadlineData)
@@ -97,6 +102,7 @@ function App() {
       setAgentRuns(runData)
       setOpportunities(opportunityData)
       setResearch(researchData)
+      setExamPreparation(examData)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load LIFEOS data.')
     } finally {
@@ -510,6 +516,38 @@ function App() {
     }
   }
 
+  const handleCreateExam = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!newExamName.trim() || !newExamSubject.trim()) return
+    try {
+      const exam = await createExamPreparation({
+        exam_name: newExamName.trim(),
+        subject: newExamSubject.trim(),
+        target_date: newExamTarget ? new Date(newExamTarget).toISOString() : undefined,
+        next_action: newExamAction.trim() || undefined,
+      })
+      setExamPreparation((current) => [...current, exam])
+      setNewExamName('')
+      setNewExamSubject('')
+      setNewExamTarget('')
+      setNewExamAction('')
+      setNotice('Exam preparation plan added.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save exam preparation.')
+    }
+  }
+
+  const handleExamStatus = async (exam: ExamPreparation) => {
+    const statuses: ExamPreparation['status'][] = ['planned', 'active', 'paused', 'completed']
+    const nextStatus = statuses[(statuses.indexOf(exam.status) + 1) % statuses.length]
+    try {
+      const updated = await updateExamPreparation(exam.id, nextStatus)
+      setExamPreparation((current) => current.map((item) => item.id === updated.id ? updated : item))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update exam preparation.')
+    }
+  }
+
   const handleStudyStatus = async (item: StudyItem) => {
     const nextStatus = item.status === 'completed' ? 'planned' : item.status === 'planned' ? 'in_progress' : 'completed'
     try {
@@ -565,6 +603,7 @@ function App() {
           <a className="nav-item" href="#academics"><span className="status-dot online" />Academics <small>Open</small></a>
           <a className="nav-item" href="#career"><span className="status-dot online" />Career & resume <small>Open</small></a>
           <a className="nav-item" href="#research"><span className="status-dot online" />Research <small>Open</small></a>
+          <a className="nav-item" href="#exams"><span className="status-dot online" />Exam prep <small>Open</small></a>
           {['Writing assistant'].map((item) => (
             <div className="planned-item" key={item} aria-disabled="true"><span className="status-dot" />{item}<small>Planned</small></div>
           ))}
@@ -688,6 +727,18 @@ function App() {
             <button className="primary-button" type="submit" disabled={!newResearchTitle.trim() || !newResearchArea.trim()}>Add research</button>
           </form>
           {research.length === 0 ? <p className="state">Track research ideas, active work, and next actions here.</p> : <div className="deadline-list">{research.slice(0, 8).map((record) => <article className="deadline" key={record.id}><div className="deadline-marker" /><div><strong>{record.title}</strong><p>{record.area} · {record.target_date ? formatDate(record.target_date) : 'No target date'}</p><small>{record.next_action ?? 'No next action yet.'}</small></div><button className="filter" onClick={() => void handleResearchStatus(record)}>{record.status}</button></article>)}</div>}
+        </section>
+        <section className="panel career-panel" id="exams">
+          <div className="panel-heading"><div><p className="eyebrow">Workspace</p><h2>Competitive exam prep</h2></div><span className="count-badge">{examPreparation.length}</span></div>
+          <form className="task-form" onSubmit={handleCreateExam}>
+            <input value={newExamName} onChange={(event) => setNewExamName(event.target.value)} placeholder="Exam name…" aria-label="Exam name" />
+            <input value={newExamSubject} onChange={(event) => setNewExamSubject(event.target.value)} placeholder="Subject…" aria-label="Exam subject" />
+            <input value={newExamAction} onChange={(event) => setNewExamAction(event.target.value)} placeholder="Next action…" aria-label="Exam next action" />
+            <label className="sr-only" htmlFor="exam-target">Exam target date</label>
+            <input id="exam-target" type="datetime-local" value={newExamTarget} onChange={(event) => setNewExamTarget(event.target.value)} />
+            <button className="primary-button" type="submit" disabled={!newExamName.trim() || !newExamSubject.trim()}>Add plan</button>
+          </form>
+          {examPreparation.length === 0 ? <p className="state">Track exam subjects, target dates, and the next study action here.</p> : <div className="deadline-list">{examPreparation.slice(0, 8).map((exam) => <article className="deadline" key={exam.id}><div className="deadline-marker" /><div><strong>{exam.exam_name}</strong><p>{exam.subject} · {exam.target_date ? formatDate(exam.target_date) : 'No target date'}</p><small>{exam.next_action ?? 'No next action yet.'}</small></div><button className="filter" onClick={() => void handleExamStatus(exam)}>{exam.status}</button></article>)}</div>}
         </section>
         <section className="panel academics-panel" id="academics">
           <div className="panel-heading"><div><p className="eyebrow">Workspace</p><h2>Academics</h2></div><span className="count-badge">{studyItems.length}</span></div>
