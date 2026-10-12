@@ -124,6 +124,18 @@ export interface AcademicAttachment {
   created_at: string
 }
 
+export interface AgentSkill {
+  id: number
+  name: string
+  description: string
+  version: string
+  scope: string
+  active: boolean
+  requires_review: boolean
+  created_at: string
+  updated_at: string
+}
+
 const api = async <T>(path: string, options?: RequestInit): Promise<T> => {
   const response = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json', ...options?.headers },
@@ -209,6 +221,11 @@ export const createAssessment = (payload: {
 }) => api<AcademicAssessment>('/academics/assessments', { method: 'POST', body: JSON.stringify(payload) })
 export const updateAssessment = (id: number, status: AcademicAssessment['status']) =>
   api<AcademicAssessment>(`/academics/assessments/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
+export const getAgentSkills = () => api<AgentSkill[]>('/agent-skills')
+export const createAgentSkill = (payload: { name: string; description: string; instructions: string; scope?: string }) =>
+  api<AgentSkill>('/agent-skills', { method: 'POST', body: JSON.stringify(payload) })
+export const updateAgentSkill = (id: number, active: boolean) =>
+  api<AgentSkill>(`/agent-skills/${id}`, { method: 'PATCH', body: JSON.stringify({ active }) })
 export const createEvent = (payload: {
   title: string
   start_at: string

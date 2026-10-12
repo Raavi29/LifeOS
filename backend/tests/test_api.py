@@ -422,3 +422,31 @@ def test_notes_support_course_subject_and_topic_filters(client):
     )
     assert created.status_code == 201
     assert client.get(f"/api/academics/notes?course_id={course['id']}&subject=Operating%20Systems&topic=Processes").json()[0]["id"] == created.json()["id"]
+
+
+def test_agent_skills_are_stored_inactive_and_can_be_activated(client):
+    created = client.post(
+        "/api/agent-skills",
+        json={
+            "name": "Assignment helper",
+            "description": "Helps structure assignment work.",
+            "instructions": "Ask for the rubric, explain concepts, and require review.",
+            "scope": "academics",
+        },
+    )
+    assert created.status_code == 201
+    skill = created.json()
+    assert skill["active"] is False
+    assert skill["requires_review"] is True
+    duplicate = client.post(
+        "/api/agent-skills",
+        json={
+            "name": "Assignment helper",
+            "description": "Duplicate",
+            "instructions": "Do not execute.",
+        },
+    )
+    assert duplicate.status_code == 409
+    activated = client.patch(f"/api/agent-skills/{skill['id']}", json={"active": True})
+    assert activated.status_code == 200
+    assert activated.json()["active"] is True

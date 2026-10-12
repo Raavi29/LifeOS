@@ -201,6 +201,31 @@ class AcademicAttachmentRead(SQLModel):
     created_at: datetime
 
 
+class AgentSkill(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    name: str = Field(max_length=120)
+    description: str = Field(max_length=500)
+    instructions: str = Field(max_length=100_000)
+    version: str = Field(default="1.0", max_length=30)
+    scope: str = Field(default="manual", max_length=50)
+    active: bool = Field(default=False)
+    requires_review: bool = True
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
+class AgentSkillRead(SQLModel):
+    id: int
+    name: str
+    description: str
+    version: str
+    scope: str
+    active: bool
+    requires_review: bool
+    created_at: datetime
+    updated_at: datetime
+
+
 class TaskCreate(SQLModel):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
@@ -403,3 +428,19 @@ class AttachmentCreate(SQLModel):
     course_id: int | None = None
     subject: str = Field(default="Uncategorized", max_length=120)
     topic: str = Field(default="Uncategorized", max_length=200)
+
+
+class AgentSkillCreate(SQLModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(min_length=1, max_length=500)
+    instructions: str = Field(min_length=1, max_length=100_000)
+    version: str = Field(default="1.0", min_length=1, max_length=30)
+    scope: str = Field(default="manual", min_length=1, max_length=50)
+
+
+class AgentSkillUpdate(SQLModel):
+    active: bool | None = None
+    description: str | None = Field(default=None, min_length=1, max_length=500)
+    instructions: str | None = Field(default=None, min_length=1, max_length=100_000)
+    version: str | None = Field(default=None, min_length=1, max_length=30)
+    scope: str | None = Field(default=None, min_length=1, max_length=50)
