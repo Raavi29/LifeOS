@@ -74,6 +74,8 @@ helpers with overwrite protection.
 - Agent prompt-package history is persisted and reloadable from the API.
 - Initial Career & Opportunities workspace supports opportunity intake, deadlines, fit
   notes, and application status progression.
+- Initial Research & Projects workspace supports research records, areas, target dates,
+  next actions, notes, source links, and lifecycle status.
 - No reliable closed-browser notification mechanism.
 - No first user-facing Git checkpoint has been created for the current uncommitted work.
 

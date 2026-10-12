@@ -159,6 +159,19 @@ export interface Opportunity {
   updated_at: string
 }
 
+export interface ResearchRecord {
+  id: number
+  title: string
+  area: string
+  status: 'idea' | 'active' | 'paused' | 'completed'
+  target_date: string | null
+  next_action: string | null
+  source_url: string | null
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
 const api = async <T>(path: string, options?: RequestInit): Promise<T> => {
   const response = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json', ...options?.headers },
@@ -263,6 +276,11 @@ export const createOpportunity = (payload: {
 }) => api<Opportunity>('/opportunities', { method: 'POST', body: JSON.stringify(payload) })
 export const updateOpportunity = (id: number, status: Opportunity['status']) =>
   api<Opportunity>(`/opportunities/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
+export const getResearch = () => api<ResearchRecord[]>('/research')
+export const createResearch = (payload: { title: string; area: string; target_date?: string; next_action?: string }) =>
+  api<ResearchRecord>('/research', { method: 'POST', body: JSON.stringify(payload) })
+export const updateResearch = (id: number, status: ResearchRecord['status']) =>
+  api<ResearchRecord>(`/research/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
 export const createEvent = (payload: {
   title: string
   start_at: string

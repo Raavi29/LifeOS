@@ -517,3 +517,47 @@ class OpportunityUpdate(SQLModel):
 
     _validate_deadline = field_validator("deadline_at")(require_utc)
     _validate_follow_up = field_validator("follow_up_at")(require_utc)
+
+
+class ResearchStatus(StrEnum):
+    IDEA = "idea"
+    ACTIVE = "active"
+    PAUSED = "paused"
+    COMPLETED = "completed"
+
+
+class ResearchRecord(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str = Field(max_length=200)
+    area: str = Field(max_length=160)
+    status: ResearchStatus = Field(default=ResearchStatus.IDEA)
+    target_date: datetime | None = None
+    next_action: str | None = Field(default=None, max_length=500)
+    source_url: str | None = Field(default=None, max_length=1000)
+    notes: str | None = Field(default=None, max_length=5000)
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
+class ResearchCreate(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    area: str = Field(min_length=1, max_length=160)
+    status: ResearchStatus = ResearchStatus.IDEA
+    target_date: datetime | None = None
+    next_action: str | None = Field(default=None, max_length=500)
+    source_url: str | None = Field(default=None, max_length=1000)
+    notes: str | None = Field(default=None, max_length=5000)
+
+    _validate_target = field_validator("target_date")(require_utc)
+
+
+class ResearchUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    area: str | None = Field(default=None, min_length=1, max_length=160)
+    status: ResearchStatus | None = None
+    target_date: datetime | None = None
+    next_action: str | None = Field(default=None, max_length=500)
+    source_url: str | None = Field(default=None, max_length=1000)
+    notes: str | None = Field(default=None, max_length=5000)
+
+    _validate_target = field_validator("target_date")(require_utc)

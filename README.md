@@ -93,3 +93,6 @@ locally and reload with the dashboard.
 The first Career & Opportunities workspace supports saving opportunities, deadlines,
 fit notes, and a transparent status progression from saved to qualified, applied, and
 closed. It does not invent acceptance probabilities.
+
+The Research & Projects workspace tracks research ideas and active work by area, target
+date, next action, source link, notes, and an explicit lifecycle status.
