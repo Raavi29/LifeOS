@@ -99,3 +99,7 @@ date, next action, source link, notes, and an explicit lifecycle status.
 
 Competitive Exam Preparation tracks exams by subject, target date, next action, and
 planned/active/paused/completed status.
+
+Clubs & Extracurriculars tracks activities by organization, category, role, dates,
+notes, source link, and planned/active/paused/completed status. It is a local tracker;
+it does not automatically submit applications or publish activity updates.

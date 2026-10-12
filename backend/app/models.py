@@ -602,3 +602,55 @@ class ExamPreparationUpdate(SQLModel):
     syllabus_notes: str | None = Field(default=None, max_length=5000)
 
     _validate_target = field_validator("target_date")(require_utc)
+
+
+class ExtracurricularStatus(StrEnum):
+    PLANNED = "planned"
+    ACTIVE = "active"
+    PAUSED = "paused"
+    COMPLETED = "completed"
+
+
+class ExtracurricularRecord(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str = Field(max_length=200)
+    organization: str = Field(max_length=200)
+    category: str = Field(default="club", max_length=100)
+    role: str | None = Field(default=None, max_length=160)
+    status: ExtracurricularStatus = Field(default=ExtracurricularStatus.PLANNED)
+    start_date: datetime | None = None
+    end_date: datetime | None = None
+    notes: str | None = Field(default=None, max_length=5000)
+    source_url: str | None = Field(default=None, max_length=1000)
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
+class ExtracurricularCreate(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    organization: str = Field(min_length=1, max_length=200)
+    category: str = Field(default="club", min_length=1, max_length=100)
+    role: str | None = Field(default=None, max_length=160)
+    status: ExtracurricularStatus = ExtracurricularStatus.PLANNED
+    start_date: datetime | None = None
+    end_date: datetime | None = None
+    notes: str | None = Field(default=None, max_length=5000)
+    source_url: str | None = Field(default=None, max_length=1000)
+
+    _validate_start = field_validator("start_date")(require_utc)
+    _validate_end = field_validator("end_date")(require_utc)
+
+
+class ExtracurricularUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    organization: str | None = Field(default=None, min_length=1, max_length=200)
+    category: str | None = Field(default=None, min_length=1, max_length=100)
+    role: str | None = Field(default=None, max_length=160)
+    status: ExtracurricularStatus | None = None
+    start_date: datetime | None = None
+    end_date: datetime | None = None
+    notes: str | None = Field(default=None, max_length=5000)
+    source_url: str | None = Field(default=None, max_length=1000)
+
+    _validate_start = field_validator("start_date")(require_utc)
+    _validate_end = field_validator("end_date")(require_utc)

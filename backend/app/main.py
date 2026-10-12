@@ -45,6 +45,10 @@ from .models import (
     ExamPreparationCreate,
     ExamPreparationUpdate,
     ExamPrepStatus,
+    ExtracurricularCreate,
+    ExtracurricularRecord,
+    ExtracurricularStatus,
+    ExtracurricularUpdate,
     AcademicNote,
     AcademicNoteCreate,
     AcademicSemester,
@@ -96,6 +100,57 @@ app.add_middleware(
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.post("/api/extracurriculars", response_model=ExtracurricularRecord, status_code=201)
+def create_extracurricular(
+    payload: ExtracurricularCreate,
+    session: Session = Depends(get_session),
+) -> ExtracurricularRecord:
+    if payload.start_date and payload.end_date and payload.end_date < payload.start_date:
+        raise HTTPException(status_code=422, detail="end_date must be on or after start_date")
+    activity = ExtracurricularRecord.model_validate(payload)
+    session.add(activity)
+    session.commit()
+    session.refresh(activity)
+    return activity
+
+
+@app.get("/api/extracurriculars", response_model=list[ExtracurricularRecord])
+def list_extracurriculars(
+    status: ExtracurricularStatus | None = Query(default=None),
+    category: str | None = Query(default=None, max_length=100),
+    session: Session = Depends(get_session),
+) -> list[ExtracurricularRecord]:
+    statement = select(ExtracurricularRecord).order_by(ExtracurricularRecord.created_at.desc())
+    if status is not None:
+        statement = statement.where(ExtracurricularRecord.status == status)
+    if category is not None:
+        statement = statement.where(ExtracurricularRecord.category == category)
+    return list(session.exec(statement).all())
+
+
+@app.patch("/api/extracurriculars/{activity_id}", response_model=ExtracurricularRecord)
+def update_extracurricular(
+    activity_id: int,
+    payload: ExtracurricularUpdate,
+    session: Session = Depends(get_session),
+) -> ExtracurricularRecord:
+    activity = session.get(ExtracurricularRecord, activity_id)
+    if activity is None:
+        raise HTTPException(status_code=404, detail="Extracurricular record not found")
+    changes = payload.model_dump(exclude_unset=True)
+    start_date = changes.get("start_date", activity.start_date)
+    end_date = changes.get("end_date", activity.end_date)
+    if start_date and end_date and end_date < start_date:
+        raise HTTPException(status_code=422, detail="end_date must be on or after start_date")
+    for key, value in changes.items():
+        setattr(activity, key, value)
+    activity.updated_at = utc_now()
+    session.add(activity)
+    session.commit()
+    session.refresh(activity)
+    return activity
 
 
 @app.post("/api/academics/semesters", response_model=AcademicSemester, status_code=201)

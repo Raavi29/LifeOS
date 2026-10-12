@@ -543,6 +543,39 @@ def test_research_records_support_status_and_next_action(client):
     assert client.get("/api/research?status=idea").json()[0]["id"] == record["id"]
     updated = client.patch(f"/api/research/{record['id']}", json={"status": "active"})
     assert updated.status_code == 200
+
+
+def test_extracurricular_records_support_status_and_date_validation(client):
+    created = client.post(
+        "/api/extracurriculars",
+        json={
+            "title": "Robotics Club",
+            "organization": "University Makers Society",
+            "category": "club",
+            "role": "Coordinator",
+            "start_date": "2026-10-13T09:00:00Z",
+        },
+    )
+    assert created.status_code == 201
+    activity = created.json()
+    assert client.get("/api/extracurriculars?category=club").json()[0]["id"] == activity["id"]
+    updated = client.patch(
+        f"/api/extracurriculars/{activity['id']}",
+        json={"status": "active"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["status"] == "active"
+
+    invalid = client.post(
+        "/api/extracurriculars",
+        json={
+            "title": "Invalid dates",
+            "organization": "Test",
+            "start_date": "2026-10-14T09:00:00Z",
+            "end_date": "2026-10-13T09:00:00Z",
+        },
+    )
+    assert invalid.status_code == 422
     assert updated.json()["status"] == "active"
 
 
