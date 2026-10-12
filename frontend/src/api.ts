@@ -237,6 +237,7 @@ export const updateAgentSkill = (id: number, active: boolean) =>
   api<AgentSkill>(`/agent-skills/${id}`, { method: 'PATCH', body: JSON.stringify({ active }) })
 export const createAgentRun = (skill_id: number, input_text: string) =>
   api<AgentRun>('/agent-runs', { method: 'POST', body: JSON.stringify({ skill_id, input_text }) })
+export const getAgentRuns = () => api<AgentRun[]>('/agent-runs')
 export const createEvent = (payload: {
   title: string
   start_at: string

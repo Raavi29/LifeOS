@@ -248,6 +248,12 @@ def create_agent_run(
     return AgentRunRead.model_validate(run)
 
 
+@app.get("/api/agent-runs", response_model=list[AgentRunRead])
+def list_agent_runs(session: Session = Depends(get_session)) -> list[AgentRunRead]:
+    runs = session.exec(select(AgentRun).order_by(AgentRun.created_at.desc())).all()
+    return [AgentRunRead.model_validate(run) for run in runs]
+
+
 @app.post("/api/academics/assessments", response_model=AcademicAssessment, status_code=201)
 def create_assessment(
     payload: AssessmentCreate,

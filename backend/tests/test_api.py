@@ -469,3 +469,4 @@ def test_agent_run_requires_activation_and_returns_review_prompt_package(client)
     assert created.status_code == 201
     assert created.json()["status"] == "review_required"
     assert "Explain recursion." in created.json()["prompt_package"]
+    assert client.get("/api/agent-runs").json()[0]["id"] == created.json()["id"]
