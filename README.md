@@ -89,3 +89,7 @@ The agent workbench can prepare a review-required prompt package from an activat
 and a user request. It does not call Claude or another model yet; configure a provider
 and explicit consent boundary before adding model execution. Prompt packages are persisted
 locally and reload with the dashboard.
+
+The first Career & Opportunities workspace supports saving opportunities, deadlines,
+fit notes, and a transparent status progression from saved to qualified, applied, and
+closed. It does not invent acceptance probabilities.

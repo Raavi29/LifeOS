@@ -467,3 +467,53 @@ class AgentSkillUpdate(SQLModel):
 class AgentRunCreate(SQLModel):
     skill_id: int
     input_text: str = Field(min_length=1, max_length=50_000)
+
+
+class OpportunityStatus(StrEnum):
+    SAVED = "saved"
+    QUALIFIED = "qualified"
+    APPLIED = "applied"
+    REJECTED = "rejected"
+    CLOSED = "closed"
+
+
+class Opportunity(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str = Field(max_length=200)
+    organization: str = Field(max_length=200)
+    opportunity_type: str = Field(default="internship", max_length=80)
+    source_url: str | None = Field(default=None, max_length=1000)
+    deadline_at: datetime | None = None
+    status: OpportunityStatus = Field(default=OpportunityStatus.SAVED)
+    fit_notes: str | None = Field(default=None, max_length=3000)
+    follow_up_at: datetime | None = None
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
+class OpportunityCreate(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    organization: str = Field(min_length=1, max_length=200)
+    opportunity_type: str = Field(default="internship", min_length=1, max_length=80)
+    source_url: str | None = Field(default=None, max_length=1000)
+    deadline_at: datetime | None = None
+    status: OpportunityStatus = OpportunityStatus.SAVED
+    fit_notes: str | None = Field(default=None, max_length=3000)
+    follow_up_at: datetime | None = None
+
+    _validate_deadline = field_validator("deadline_at")(require_utc)
+    _validate_follow_up = field_validator("follow_up_at")(require_utc)
+
+
+class OpportunityUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    organization: str | None = Field(default=None, min_length=1, max_length=200)
+    opportunity_type: str | None = Field(default=None, min_length=1, max_length=80)
+    source_url: str | None = Field(default=None, max_length=1000)
+    deadline_at: datetime | None = None
+    status: OpportunityStatus | None = None
+    fit_notes: str | None = Field(default=None, max_length=3000)
+    follow_up_at: datetime | None = None
+
+    _validate_deadline = field_validator("deadline_at")(require_utc)
+    _validate_follow_up = field_validator("follow_up_at")(require_utc)

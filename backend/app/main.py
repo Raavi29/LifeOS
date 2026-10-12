@@ -33,6 +33,10 @@ from .models import (
     AgentRun,
     AgentRunCreate,
     AgentRunRead,
+    Opportunity,
+    OpportunityCreate,
+    OpportunityStatus,
+    OpportunityUpdate,
     AcademicNote,
     AcademicNoteCreate,
     AcademicSemester,
@@ -252,6 +256,47 @@ def create_agent_run(
 def list_agent_runs(session: Session = Depends(get_session)) -> list[AgentRunRead]:
     runs = session.exec(select(AgentRun).order_by(AgentRun.created_at.desc())).all()
     return [AgentRunRead.model_validate(run) for run in runs]
+
+
+@app.post("/api/opportunities", response_model=Opportunity, status_code=201)
+def create_opportunity(
+    payload: OpportunityCreate,
+    session: Session = Depends(get_session),
+) -> Opportunity:
+    opportunity = Opportunity.model_validate(payload)
+    session.add(opportunity)
+    session.commit()
+    session.refresh(opportunity)
+    return opportunity
+
+
+@app.get("/api/opportunities", response_model=list[Opportunity])
+def list_opportunities(
+    status: OpportunityStatus | None = Query(default=None),
+    session: Session = Depends(get_session),
+) -> list[Opportunity]:
+    statement = select(Opportunity).order_by(Opportunity.deadline_at, Opportunity.created_at.desc())
+    if status is not None:
+        statement = statement.where(Opportunity.status == status)
+    return list(session.exec(statement).all())
+
+
+@app.patch("/api/opportunities/{opportunity_id}", response_model=Opportunity)
+def update_opportunity(
+    opportunity_id: int,
+    payload: OpportunityUpdate,
+    session: Session = Depends(get_session),
+) -> Opportunity:
+    opportunity = session.get(Opportunity, opportunity_id)
+    if opportunity is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(opportunity, key, value)
+    opportunity.updated_at = utc_now()
+    session.add(opportunity)
+    session.commit()
+    session.refresh(opportunity)
+    return opportunity
 
 
 @app.post("/api/academics/assessments", response_model=AcademicAssessment, status_code=201)
