@@ -84,3 +84,7 @@ Microsoft Graph sign-in flow and notebook/page mapping rather than storing crede
 The local agent-skill registry currently stores reviewed instruction text for manual skills
 such as teaching assistant, resume editor, career advisor, and assignment helper. Skills
 start inactive and are never treated as executable code.
+
+The agent workbench can prepare a review-required prompt package from an activated skill
+and a user request. It does not call Claude or another model yet; configure a provider
+and explicit consent boundary before adding model execution.

@@ -226,6 +226,24 @@ class AgentSkillRead(SQLModel):
     updated_at: datetime
 
 
+class AgentRun(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    skill_id: int = Field(foreign_key="agentskill.id")
+    input_text: str = Field(max_length=50_000)
+    prompt_package: str = Field(max_length=150_000)
+    status: str = Field(default="review_required", max_length=30)
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class AgentRunRead(SQLModel):
+    id: int
+    skill_id: int
+    input_text: str
+    prompt_package: str
+    status: str
+    created_at: datetime
+
+
 class TaskCreate(SQLModel):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
@@ -444,3 +462,8 @@ class AgentSkillUpdate(SQLModel):
     instructions: str | None = Field(default=None, min_length=1, max_length=100_000)
     version: str | None = Field(default=None, min_length=1, max_length=30)
     scope: str | None = Field(default=None, min_length=1, max_length=50)
+
+
+class AgentRunCreate(SQLModel):
+    skill_id: int
+    input_text: str = Field(min_length=1, max_length=50_000)
