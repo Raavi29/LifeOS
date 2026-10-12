@@ -67,8 +67,9 @@ helpers with overwrite protection.
 - No audio recorder, OCR/document parsing, transcription engine, automatic key-point
   extraction, or study analytics yet.
 - No authenticated cross-device sync; the live SQLite file must remain local.
-- No agent runtime for uploaded teaching/resume/career/assignment skills and no Microsoft
-  OneNote synchronization yet; both require explicit provider and permission boundaries.
+- Agent skill registry exists for reviewed manual instructions, but no executable agent
+  runtime or model provider is connected yet. Microsoft OneNote synchronization is also
+  not enabled and requires explicit provider and permission boundaries.
 - No reliable closed-browser notification mechanism.
 - No first user-facing Git checkpoint has been created for the current uncommitted work.
 

@@ -10,7 +10,7 @@ from sqlmodel import Session, select
 
 from . import database
 from .database import DATABASE_PATH
-from .models import AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task
+from .models import AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentSkill, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task
 
 
 def _check_integrity(path: Path) -> None:
@@ -106,6 +106,20 @@ def export_json(destination: Path) -> Path:
                     "created_at": attachment.created_at.isoformat(),
                 }
                 for attachment in session.exec(select(AcademicAttachment)).all()
+            ],
+            "agent_skills": [
+                {
+                    "id": skill.id,
+                    "name": skill.name,
+                    "description": skill.description,
+                    "version": skill.version,
+                    "scope": skill.scope,
+                    "active": skill.active,
+                    "requires_review": skill.requires_review,
+                    "created_at": skill.created_at.isoformat(),
+                    "updated_at": skill.updated_at.isoformat(),
+                }
+                for skill in session.exec(select(AgentSkill)).all()
             ],
         }
     destination.write_text(json.dumps(payload, indent=2), encoding="utf-8")

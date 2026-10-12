@@ -26,6 +26,10 @@ from .models import (
     AssessmentStatus,
     AssessmentUpdate,
     AttachmentCreate,
+    AgentSkill,
+    AgentSkillCreate,
+    AgentSkillRead,
+    AgentSkillUpdate,
     AcademicNote,
     AcademicNoteCreate,
     AcademicSemester,
@@ -164,6 +168,49 @@ def download_attachment(attachment_id: int, session: Session = Depends(get_sessi
         media_type=attachment.media_type,
         headers={"Content-Disposition": f'attachment; filename="{attachment.filename}"'},
     )
+
+
+def skill_read(skill: AgentSkill) -> AgentSkillRead:
+    return AgentSkillRead.model_validate(skill)
+
+
+@app.post("/api/agent-skills", response_model=AgentSkillRead, status_code=201)
+def create_agent_skill(
+    payload: AgentSkillCreate,
+    session: Session = Depends(get_session),
+) -> AgentSkillRead:
+    existing = session.exec(select(AgentSkill).where(AgentSkill.name == payload.name)).first()
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="Agent skill name already exists")
+    skill = AgentSkill.model_validate(payload)
+    session.add(skill)
+    session.commit()
+    session.refresh(skill)
+    return skill_read(skill)
+
+
+@app.get("/api/agent-skills", response_model=list[AgentSkillRead])
+def list_agent_skills(session: Session = Depends(get_session)) -> list[AgentSkillRead]:
+    skills = session.exec(select(AgentSkill).order_by(AgentSkill.name)).all()
+    return [skill_read(skill) for skill in skills]
+
+
+@app.patch("/api/agent-skills/{skill_id}", response_model=AgentSkillRead)
+def update_agent_skill(
+    skill_id: int,
+    payload: AgentSkillUpdate,
+    session: Session = Depends(get_session),
+) -> AgentSkillRead:
+    skill = session.get(AgentSkill, skill_id)
+    if skill is None:
+        raise HTTPException(status_code=404, detail="Agent skill not found")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(skill, key, value)
+    skill.updated_at = utc_now()
+    session.add(skill)
+    session.commit()
+    session.refresh(skill)
+    return skill_read(skill)
 
 
 @app.post("/api/academics/assessments", response_model=AcademicAssessment, status_code=201)

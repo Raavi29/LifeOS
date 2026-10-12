@@ -56,6 +56,8 @@ h2 { margin: 0; font-size: 22px; letter-spacing: -.03em; }
 .upload-help { color: var(--muted); font-size: 0.8rem; margin: 8px 0 0; }
 .saved-file { display: flex; gap: 10px; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 8px 0; }
 .saved-file small { color: var(--muted); }
+.agent-skills { margin-top: 18px; }
+.agent-skills textarea { min-width: 0; border: 1px solid var(--line); border-radius: 7px; padding: 8px; resize: vertical; }
 .notes-list { margin-top: 18px; }
 .notes-list details { border-top: 1px solid #edf2ee; padding: 10px 0; font-size: 13px; }
 .notes-list summary { cursor: pointer; }

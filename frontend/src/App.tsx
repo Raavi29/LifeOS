@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { archiveTask, createAssessment, createAttachment, createCourse, createDeadline, createEvent, createNote, createProject, createReminder, createSemester, createStudyItem, createTask, deleteEvent, dismissReminder, getAssessments, getAttachments, getCourses, getDeadlines, getEvents, getNotes, getProjects, getReminders, getSemesters, getStudyItems, getTasks, updateAssessment, updateDeadline, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
-import type { AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task } from './api'
+import { archiveTask, createAssessment, createAttachment, createAgentSkill, createCourse, createDeadline, createEvent, createNote, createProject, createReminder, createSemester, createStudyItem, createTask, deleteEvent, dismissReminder, getAssessments, getAttachments, getAgentSkills, getCourses, getDeadlines, getEvents, getNotes, getProjects, getReminders, getSemesters, getStudyItems, getTasks, updateAssessment, updateAgentSkill, updateDeadline, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
+import type { AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentSkill, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task } from './api'
 import './App.css'
 
 type TaskFilter = 'all' | 'todo' | 'in_progress' | 'done'
@@ -21,6 +21,7 @@ function App() {
   const [semesters, setSemesters] = useState<AcademicSemester[]>([])
   const [assessments, setAssessments] = useState<AcademicAssessment[]>([])
   const [attachments, setAttachments] = useState<AcademicAttachment[]>([])
+  const [agentSkills, setAgentSkills] = useState<AgentSkill[]>([])
   const [filter, setFilter] = useState<TaskFilter>('all')
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskPriority, setNewTaskPriority] = useState('2')
@@ -48,6 +49,9 @@ function App() {
   const [newAssessmentType, setNewAssessmentType] = useState<AcademicAssessment['assessment_type']>('assignment')
   const [newAssessmentDueAt, setNewAssessmentDueAt] = useState('')
   const [assessmentCourse, setAssessmentCourse] = useState('')
+  const [newSkillName, setNewSkillName] = useState('')
+  const [newSkillDescription, setNewSkillDescription] = useState('')
+  const [newSkillInstructions, setNewSkillInstructions] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingTitle, setEditingTitle] = useState('')
   const [editingPriority, setEditingPriority] = useState('2')
@@ -62,8 +66,8 @@ function App() {
     setLoading(true)
     setError(null)
     try {
-      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData, attachmentData] = await Promise.all([
-        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(), getAttachments(),
+      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData, attachmentData, skillData] = await Promise.all([
+        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(), getAttachments(), getAgentSkills(),
       ])
       setTasks(taskData)
       setDeadlines(deadlineData)
@@ -76,6 +80,7 @@ function App() {
       setSemesters(semesterData)
       setAssessments(assessmentData)
       setAttachments(attachmentData)
+      setAgentSkills(skillData)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load LIFEOS data.')
     } finally {
@@ -382,6 +387,36 @@ function App() {
     }
   }
 
+  const handleCreateSkill = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!newSkillName.trim() || !newSkillDescription.trim() || !newSkillInstructions.trim()) return
+    try {
+      const skill = await createAgentSkill({
+        name: newSkillName.trim(),
+        description: newSkillDescription.trim(),
+        instructions: newSkillInstructions.trim(),
+        scope: 'manual',
+      })
+      setAgentSkills((current) => [...current, skill].sort((a, b) => a.name.localeCompare(b.name)))
+      setNewSkillName('')
+      setNewSkillDescription('')
+      setNewSkillInstructions('')
+      setNotice('Skill saved inactive. Activate it only after review.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save agent skill.')
+    }
+  }
+
+  const handleSkillStatus = async (skill: AgentSkill) => {
+    try {
+      const updated = await updateAgentSkill(skill.id, !skill.active)
+      setAgentSkills((current) => current.map((item) => item.id === updated.id ? updated : item))
+      setNotice(updated.active ? 'Skill activated for manual use.' : 'Skill deactivated.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update agent skill.')
+    }
+  }
+
   const handleStudyStatus = async (item: StudyItem) => {
     const nextStatus = item.status === 'completed' ? 'planned' : item.status === 'planned' ? 'in_progress' : 'completed'
     try {
@@ -595,6 +630,17 @@ function App() {
           <p className="upload-help">Supports text, images, PDFs, PowerPoint, Word, spreadsheets, archives, and other files up to 15 MB. Binary files are preserved for download; automatic extraction is not enabled.</p>
           {notes.length > 0 && <div className="notes-list"><p className="eyebrow">Saved notes</p>{notes.slice(0, 4).map((note) => <details key={note.id}><summary>{note.title} <small>{note.subject} · {note.topic} · {courses.find((course) => course.id === note.course_id)?.name ?? 'No course'} · {note.semester ?? 'No semester'}</small></summary><pre>{note.content}</pre></details>)}</div>}
           {attachments.length > 0 && <div className="notes-list"><p className="eyebrow">Saved files</p>{attachments.slice(0, 6).map((attachment) => <p className="saved-file" key={attachment.id}><a href={`/api/academics/attachments/${attachment.id}`} download={attachment.filename}>{attachment.filename}</a><small>{attachment.subject} · {attachment.topic} · {courses.find((course) => course.id === attachment.course_id)?.name ?? 'No course'} · {Math.ceil(attachment.size_bytes / 1024)} KB</small></p>)}</div>}
+          <div className="agent-skills">
+            <p className="eyebrow">Local agent skills</p>
+            <p className="upload-help">Skills are stored as inactive, review-required instructions. They do not execute code or publish content.</p>
+            <form className="task-form" onSubmit={handleCreateSkill}>
+              <input value={newSkillName} onChange={(event) => setNewSkillName(event.target.value)} placeholder="Skill name (e.g. Teaching assistant)" aria-label="Skill name" />
+              <input value={newSkillDescription} onChange={(event) => setNewSkillDescription(event.target.value)} placeholder="What this skill helps with" aria-label="Skill description" />
+              <textarea value={newSkillInstructions} onChange={(event) => setNewSkillInstructions(event.target.value)} placeholder="Paste reviewed instructions…" aria-label="Skill instructions" rows={3} />
+              <button className="filter active" type="submit" disabled={!newSkillName.trim() || !newSkillDescription.trim() || !newSkillInstructions.trim()}>Save skill</button>
+            </form>
+            {agentSkills.map((skill) => <p className="saved-file" key={skill.id}><span><strong>{skill.name}</strong><small>{skill.description} · manual · review required</small></span><button className="filter" onClick={() => void handleSkillStatus(skill)}>{skill.active ? 'Deactivate' : 'Activate'}</button></p>)}
+          </div>
         </section>
       </main>
     </div>

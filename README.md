@@ -80,3 +80,7 @@ The planned agent layer will load user-provided skill/instruction packs as versi
 untrusted configuration and require review before writing notes or external content.
 Microsoft OneNote synchronization is not enabled yet; adding it requires an explicit
 Microsoft Graph sign-in flow and notebook/page mapping rather than storing credentials locally.
+
+The local agent-skill registry currently stores reviewed instruction text for manual skills
+such as teaching assistant, resume editor, career advisor, and assignment helper. Skills
+start inactive and are never treated as executable code.
