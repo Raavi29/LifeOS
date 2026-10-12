@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { archiveTask, createCourse, createDeadline, createEvent, createProject, createReminder, createStudyItem, createTask, deleteEvent, dismissReminder, getCourses, getDeadlines, getEvents, getProjects, getReminders, getStudyItems, getTasks, updateDeadline, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
-import type { AcademicCourse, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task } from './api'
+import { archiveTask, createCourse, createDeadline, createEvent, createNote, createProject, createReminder, createStudyItem, createTask, deleteEvent, dismissReminder, getCourses, getDeadlines, getEvents, getNotes, getProjects, getReminders, getStudyItems, getTasks, updateDeadline, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
+import type { AcademicCourse, AcademicNote, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task } from './api'
 import './App.css'
 
 type TaskFilter = 'all' | 'todo' | 'in_progress' | 'done'
@@ -17,6 +17,7 @@ function App() {
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [courses, setCourses] = useState<AcademicCourse[]>([])
   const [studyItems, setStudyItems] = useState<StudyItem[]>([])
+  const [notes, setNotes] = useState<AcademicNote[]>([])
   const [filter, setFilter] = useState<TaskFilter>('all')
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskPriority, setNewTaskPriority] = useState('2')
@@ -34,6 +35,7 @@ function App() {
   const [newCourseName, setNewCourseName] = useState('')
   const [newStudyItem, setNewStudyItem] = useState('')
   const [studyCourse, setStudyCourse] = useState('')
+  const [newSemester, setNewSemester] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingTitle, setEditingTitle] = useState('')
   const [editingPriority, setEditingPriority] = useState('2')
@@ -48,8 +50,8 @@ function App() {
     setLoading(true)
     setError(null)
     try {
-      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData] = await Promise.all([
-        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(),
+      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData] = await Promise.all([
+        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(),
       ])
       setTasks(taskData)
       setDeadlines(deadlineData)
@@ -58,6 +60,7 @@ function App() {
       setReminders(reminderData)
       setCourses(courseData)
       setStudyItems(studyData)
+      setNotes(noteData)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load LIFEOS data.')
     } finally {
@@ -266,6 +269,33 @@ function App() {
     }
   }
 
+  const handleNoteUpload = async (event: FormEvent) => {
+      event.preventDefault()
+      const form = event.currentTarget as HTMLFormElement
+      const input = form.elements.namedItem('note-file') as HTMLInputElement | null
+      const file = input?.files?.[0]
+      if (!file) return
+      if (!/\.(txt|md|json)$/i.test(file.name)) {
+        setError('Notes must be .txt, .md, or .json files.')
+        return
+      }
+      try {
+        const content = await file.text()
+        const note = await createNote({
+          title: file.name.replace(/\.[^.]+$/, ''),
+          filename: file.name,
+          content,
+          semester: newSemester.trim() || undefined,
+        })
+        setNotes((current) => [note, ...current])
+        setNewSemester('')
+        if (input) input.value = ''
+        setNotice('Note uploaded to your local LIFEOS database.')
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to upload note.')
+    }
+  }
+
   const handleStudyStatus = async (item: StudyItem) => {
     const nextStatus = item.status === 'completed' ? 'planned' : item.status === 'planned' ? 'in_progress' : 'completed'
     try {
@@ -439,6 +469,13 @@ function App() {
           </div>
           <div className="academic-chips">{courses.map((course) => <button className={course.status === 'completed' ? 'academic-chip completed' : 'academic-chip'} onClick={() => void handleCourseStatus(course)} key={course.id}>{course.code ? `${course.code} · ` : ''}{course.name}</button>)}</div>
           {studyItems.length === 0 ? <p className="state">Add a course or study topic to start your academic workspace.</p> : <ul className="task-list">{studyItems.slice(0, 5).map((item) => <li className={item.status === 'completed' ? 'task done' : 'task'} key={item.id}><button className="check-button" onClick={() => void handleStudyStatus(item)} aria-label={`Update ${item.title}`}>{item.status === 'completed' ? '✓' : ''}</button><span className="task-title">{item.title}</span><small>{courses.find((course) => course.id === item.course_id)?.name ?? 'General'} · {item.status.replace('_', ' ')}</small></li>)}</ul>}
+          <form className="note-upload-form" onSubmit={handleNoteUpload}>
+            <label htmlFor="note-file">Upload notes</label>
+            <input id="note-file" name="note-file" type="file" accept=".txt,.md,.json,text/plain,text/markdown,application/json" />
+            <input value={newSemester} onChange={(event) => setNewSemester(event.target.value)} placeholder="Semester (optional)" aria-label="Note semester" />
+            <button className="primary-button" type="submit">Save note</button>
+          </form>
+          {notes.length > 0 && <div className="notes-list"><p className="eyebrow">Saved notes</p>{notes.slice(0, 4).map((note) => <details key={note.id}><summary>{note.title} <small>{note.semester ?? 'Unsorted'}</small></summary><pre>{note.content}</pre></details>)}</div>}
         </section>
       </main>
     </div>

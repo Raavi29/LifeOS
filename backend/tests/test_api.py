@@ -330,3 +330,23 @@ def test_academic_course_and_study_item_status_updates(client):
     )
     assert updated_course.status_code == 200
     assert updated_course.json()["status"] == "completed"
+
+
+def test_academic_notes_are_persistent_and_filterable(client):
+    course = client.post(
+        "/api/academics/courses",
+        json={"name": "Algorithms", "semester": "Semester 1"},
+    ).json()
+    note = client.post(
+        "/api/academics/notes",
+        json={
+            "title": "Graph algorithms",
+            "filename": "graphs.md",
+            "content": "# Graphs\n\nReview BFS and DFS.",
+            "semester": "Semester 1",
+            "course_id": course["id"],
+        },
+    )
+    assert note.status_code == 201
+    assert client.get("/api/academics/notes?semester=Semester%201").json()[0]["title"] == "Graph algorithms"
+    assert client.get(f"/api/academics/notes?course_id={course['id']}").json()[0]["content"].startswith("# Graphs")

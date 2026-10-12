@@ -129,6 +129,16 @@ class StudyItem(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utc_now)
 
 
+class AcademicNote(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str
+    filename: str
+    content: str
+    semester: str | None = None
+    course_id: int | None = Field(default=None, foreign_key="academiccourse.id")
+    created_at: datetime = Field(default_factory=utc_now)
+
+
 class TaskCreate(SQLModel):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
@@ -275,3 +285,11 @@ class StudyItemUpdate(SQLModel):
     status: StudyItemStatus | None = None
     course_id: int | None = None
     task_id: int | None = None
+
+
+class AcademicNoteCreate(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    filename: str = Field(min_length=1, max_length=255)
+    content: str = Field(min_length=1, max_length=1_000_000)
+    semester: str | None = Field(default=None, max_length=100)
+    course_id: int | None = None
