@@ -78,6 +78,16 @@ export interface StudyItem {
   created_at: string
 }
 
+export interface AcademicNote {
+  id: number
+  title: string
+  filename: string
+  content: string
+  semester: string | null
+  course_id: number | null
+  created_at: string
+}
+
 const api = async <T>(path: string, options?: RequestInit): Promise<T> => {
   const response = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json', ...options?.headers },
@@ -129,6 +139,14 @@ export const createStudyItem = (title: string, course_id?: number) =>
   api<StudyItem>('/academics/study-items', { method: 'POST', body: JSON.stringify({ title, course_id }) })
 export const updateStudyItem = (id: number, status: StudyItem['status']) =>
   api<StudyItem>(`/academics/study-items/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
+export const getNotes = () => api<AcademicNote[]>('/academics/notes')
+export const createNote = (payload: {
+  title: string
+  filename: string
+  content: string
+  semester?: string
+  course_id?: number
+}) => api<AcademicNote>('/academics/notes', { method: 'POST', body: JSON.stringify(payload) })
 export const createEvent = (payload: {
   title: string
   start_at: string

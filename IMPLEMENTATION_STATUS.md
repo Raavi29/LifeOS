@@ -8,7 +8,7 @@ Last reviewed: 2026-10-13
 
 The repository has a React/Vite frontend, a FastAPI/SQLModel backend, a local SQLite
 path, a connected task/deadline dashboard, reproducible backend dependencies, and
-focused backend API tests. The persistence layer now records schema version 6 and
+focused backend API tests. The persistence layer now records schema version 7 and
 provides integrity-checked SQLite backup, portable JSON export, and atomic restore
 helpers with overwrite protection.
 
@@ -48,7 +48,8 @@ helpers with overwrite protection.
 - Calendar event overlap detection
 - Deterministic daily/weekly recurring-task generation with duplicate protection
 - Explicit in-app reminders with task/deadline links and dismiss actions
-- Initial academics workspace for courses and study topics linked to tasks
+- Initial academics workspace for semester-labelled courses and study topics linked to tasks
+- Local text/Markdown/JSON note upload and semester organisation
 - Academic course completion and study-topic status progression
 - Sidebar navigation for all implemented dashboard sections; unavailable workspaces remain clearly marked Planned
 
@@ -58,6 +59,8 @@ helpers with overwrite protection.
   named migration step and compatibility test.
 - Backup/export/restore helpers and a documented user-facing PowerShell CLI exist.
 - No background/closed-browser notification delivery or full domain workspaces.
+- No audio recorder, transcription engine, automatic key-point extraction, assignments,
+  exams, or study analytics yet.
 - No authenticated cross-device sync; the live SQLite file must remain local.
 - No reliable closed-browser notification mechanism.
 - No first user-facing Git checkpoint has been created for the current uncommitted work.

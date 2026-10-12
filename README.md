@@ -32,7 +32,7 @@ npm run lint
 
 The API accepts date/time values as ISO 8601 strings. Instants should include a UTC offset, for example `2026-10-13T12:30:00Z`. The local SQLite database is created at `data\lifeos.db` and is excluded from Git.
 
-The persistence layer records a schema version and includes integrity-checked backup,
+The persistence layer records schema version 7 and includes integrity-checked backup,
 portable JSON export, and atomic restore helpers. Restore requires a new destination
 path; it will not overwrite an existing database implicitly. The live SQLite file must
 not be synchronized directly between devices.
@@ -69,6 +69,8 @@ Reminders currently support explicit **in-app** delivery only. They appear when 
 dashboard is open and can be dismissed; the application does not claim to deliver
 notifications while the browser is closed.
 
-The initial academics workspace supports courses and study topics linked to the shared
-task core. It does not yet include semesters, assignments, exams, notes, or study
-analytics.
+The academics workspace supports semester-labelled courses, study topics linked to the
+shared task core, and local `.txt`, `.md`, or `.json` note uploads. Notes are stored
+in SQLite and can be filtered by semester through the API. Audio recording,
+transcription, automatic key-point extraction, assignments, exams, and study
+analytics are not implemented yet; the UI must not imply that they are.

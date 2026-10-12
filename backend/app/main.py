@@ -16,6 +16,8 @@ from .models import (
     CalendarEventCreate,
     CalendarEventUpdate,
     AcademicCourse,
+    AcademicNote,
+    AcademicNoteCreate,
     CourseCreate,
     CourseUpdate,
     CourseStatus,
@@ -462,3 +464,31 @@ def update_study_item(
     session.commit()
     session.refresh(item)
     return item
+
+
+@app.post("/api/academics/notes", response_model=AcademicNote, status_code=201)
+def create_academic_note(
+    payload: AcademicNoteCreate,
+    session: Session = Depends(get_session),
+) -> AcademicNote:
+    if payload.course_id is not None and session.get(AcademicCourse, payload.course_id) is None:
+        raise HTTPException(status_code=400, detail="Linked course not found")
+    note = AcademicNote.model_validate(payload)
+    session.add(note)
+    session.commit()
+    session.refresh(note)
+    return note
+
+
+@app.get("/api/academics/notes", response_model=list[AcademicNote])
+def list_academic_notes(
+    semester: str | None = Query(default=None, max_length=100),
+    course_id: int | None = Query(default=None),
+    session: Session = Depends(get_session),
+) -> list[AcademicNote]:
+    statement = select(AcademicNote).order_by(AcademicNote.created_at.desc())
+    if semester is not None:
+        statement = statement.where(AcademicNote.semester == semester)
+    if course_id is not None:
+        statement = statement.where(AcademicNote.course_id == course_id)
+    return list(session.exec(statement).all())
