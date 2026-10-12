@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from enum import StrEnum
 
 from pydantic import field_validator
+from sqlalchemy import Column, LargeBinary
 from sqlmodel import Field, SQLModel
 
 
@@ -169,6 +170,29 @@ class AcademicAssessment(SQLModel, table=True):
     task_id: int | None = Field(default=None, foreign_key="task.id")
     deadline_id: int | None = Field(default=None, foreign_key="deadline.id")
     created_at: datetime = Field(default_factory=utc_now)
+
+
+class AcademicAttachment(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    filename: str = Field(max_length=255)
+    media_type: str = Field(max_length=150)
+    size_bytes: int = Field(ge=1)
+    data: bytes = Field(sa_column=Column(LargeBinary, nullable=False))
+    note_id: int | None = Field(default=None, foreign_key="academicnote.id")
+    semester: str | None = Field(default=None, max_length=100)
+    course_id: int | None = Field(default=None, foreign_key="academiccourse.id")
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class AcademicAttachmentRead(SQLModel):
+    id: int
+    filename: str
+    media_type: str
+    size_bytes: int
+    note_id: int
+    semester: str | None
+    course_id: int | None
+    created_at: datetime
 
 
 class TaskCreate(SQLModel):
@@ -360,3 +384,12 @@ class AssessmentUpdate(SQLModel):
     deadline_id: int | None = None
 
     _validate_due_at = field_validator("due_at")(require_utc)
+
+
+class AttachmentCreate(SQLModel):
+    filename: str = Field(min_length=1, max_length=255)
+    media_type: str = Field(default="application/octet-stream", min_length=1, max_length=150)
+    content_base64: str = Field(min_length=1)
+    title: str | None = Field(default=None, max_length=200)
+    semester: str | None = Field(default=None, max_length=100)
+    course_id: int | None = None

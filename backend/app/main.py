@@ -1,8 +1,11 @@
 from contextlib import asynccontextmanager
+import base64
+import binascii
 from datetime import timedelta
 import os
 
 from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.responses import Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session, select
 
@@ -17,9 +20,12 @@ from .models import (
     CalendarEventUpdate,
     AcademicCourse,
     AcademicAssessment,
+    AcademicAttachment,
+    AcademicAttachmentRead,
     AssessmentCreate,
     AssessmentStatus,
     AssessmentUpdate,
+    AttachmentCreate,
     AcademicNote,
     AcademicNoteCreate,
     AcademicSemester,
@@ -58,6 +64,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="LIFEOS API", version="0.1.0", lifespan=lifespan)
+MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins(),
@@ -92,6 +99,67 @@ def create_semester(
 @app.get("/api/academics/semesters", response_model=list[AcademicSemester])
 def list_semesters(session: Session = Depends(get_session)) -> list[AcademicSemester]:
     return list(session.exec(select(AcademicSemester).order_by(AcademicSemester.name)).all())
+
+
+def attachment_read(attachment: AcademicAttachment) -> AcademicAttachmentRead:
+    return AcademicAttachmentRead.model_validate(attachment)
+
+
+@app.post("/api/academics/attachments", response_model=AcademicAttachmentRead, status_code=201)
+def create_attachment(
+    payload: AttachmentCreate,
+    session: Session = Depends(get_session),
+) -> AcademicAttachmentRead:
+    if payload.course_id is not None and session.get(AcademicCourse, payload.course_id) is None:
+        raise HTTPException(status_code=400, detail="Linked course not found")
+    try:
+        data = base64.b64decode(payload.content_base64, validate=True)
+    except (ValueError, binascii.Error) as exc:
+        raise HTTPException(status_code=400, detail="content_base64 is invalid") from exc
+    if not data:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    if len(data) > MAX_ATTACHMENT_BYTES:
+        raise HTTPException(status_code=413, detail="Uploaded file exceeds the 15 MB limit")
+    note = AcademicNote(
+        title=payload.title or payload.filename.rsplit(".", 1)[0],
+        filename=payload.filename,
+        content=f"Binary attachment stored locally: {payload.filename}",
+        semester=payload.semester,
+        course_id=payload.course_id,
+    )
+    session.add(note)
+    session.flush()
+    attachment = AcademicAttachment(
+        filename=payload.filename,
+        media_type=payload.media_type,
+        size_bytes=len(data),
+        data=data,
+        note_id=note.id,
+        semester=payload.semester,
+        course_id=payload.course_id,
+    )
+    session.add(attachment)
+    session.commit()
+    session.refresh(attachment)
+    return attachment_read(attachment)
+
+
+@app.get("/api/academics/attachments", response_model=list[AcademicAttachmentRead])
+def list_attachments(session: Session = Depends(get_session)) -> list[AcademicAttachmentRead]:
+    attachments = session.exec(select(AcademicAttachment).order_by(AcademicAttachment.created_at.desc())).all()
+    return [attachment_read(attachment) for attachment in attachments]
+
+
+@app.get("/api/academics/attachments/{attachment_id}")
+def download_attachment(attachment_id: int, session: Session = Depends(get_session)) -> Response:
+    attachment = session.get(AcademicAttachment, attachment_id)
+    if attachment is None:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    return Response(
+        content=attachment.data,
+        media_type=attachment.media_type,
+        headers={"Content-Disposition": f'attachment; filename="{attachment.filename}"'},
+    )
 
 
 @app.post("/api/academics/assessments", response_model=AcademicAssessment, status_code=201)

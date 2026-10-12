@@ -109,6 +109,17 @@ export interface AcademicAssessment {
   created_at: string
 }
 
+export interface AcademicAttachment {
+  id: number
+  filename: string
+  media_type: string
+  size_bytes: number
+  note_id: number
+  semester: string | null
+  course_id: number | null
+  created_at: string
+}
+
 const api = async <T>(path: string, options?: RequestInit): Promise<T> => {
   const response = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json', ...options?.headers },
@@ -168,6 +179,15 @@ export const createNote = (payload: {
   semester?: string
   course_id?: number
 }) => api<AcademicNote>('/academics/notes', { method: 'POST', body: JSON.stringify(payload) })
+export const getAttachments = () => api<AcademicAttachment[]>('/academics/attachments')
+export const createAttachment = (payload: {
+  filename: string
+  media_type: string
+  content_base64: string
+  title?: string
+  semester?: string
+  course_id?: number
+}) => api<AcademicAttachment>('/academics/attachments', { method: 'POST', body: JSON.stringify(payload) })
 export const getSemesters = () => api<AcademicSemester[]>('/academics/semesters')
 export const createSemester = (name: string) =>
   api<AcademicSemester>('/academics/semesters', { method: 'POST', body: JSON.stringify({ name }) })

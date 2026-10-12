@@ -7,7 +7,7 @@ from sqlmodel import Session, SQLModel, create_engine, text
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATABASE_PATH = PROJECT_ROOT / "data" / "lifeos.db"
 DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-CURRENT_SCHEMA_VERSION = 8
+CURRENT_SCHEMA_VERSION = 9
 
 engine = create_engine(
     f"sqlite:///{DATABASE_PATH}",
@@ -42,7 +42,7 @@ def init_db() -> None:
                 ),
                 {"version": CURRENT_SCHEMA_VERSION},
             )
-        elif existing_version in (1, 2, 3, 4, 5, 6, 7):
+        elif existing_version in (1, 2, 3, 4, 5, 6, 7, 8):
             # Version 2 adds shared tables; version 3 adds archiving; version 4
             # adds deterministic recurring-task metadata.
             columns = connection.execute(text("PRAGMA table_info(task)")).fetchall()
@@ -54,6 +54,23 @@ def init_db() -> None:
                 connection.execute(text("ALTER TABLE task ADD COLUMN recurrence_rule VARCHAR"))
             if not any(column[1] == "recurrence_parent_id" for column in columns):
                 connection.execute(text("ALTER TABLE task ADD COLUMN recurrence_parent_id INTEGER"))
+            connection.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS academic_attachment (
+                        id INTEGER PRIMARY KEY,
+                        filename VARCHAR(255) NOT NULL,
+                        media_type VARCHAR(150) NOT NULL,
+                        size_bytes INTEGER NOT NULL,
+                        data BLOB NOT NULL,
+                        note_id INTEGER,
+                        semester VARCHAR(100),
+                        course_id INTEGER,
+                        created_at DATETIME NOT NULL
+                    )
+                    """
+                )
+            )
             connection.execute(
                 text(
                     """
