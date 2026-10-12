@@ -654,3 +654,47 @@ class ExtracurricularUpdate(SQLModel):
 
     _validate_start = field_validator("start_date")(require_utc)
     _validate_end = field_validator("end_date")(require_utc)
+
+
+class WritingVoiceSample(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str = Field(max_length=200)
+    content: str = Field(max_length=20_000)
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class WritingVoiceSampleCreate(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    content: str = Field(min_length=1, max_length=20_000)
+
+
+class LinkedInDraftStatus(StrEnum):
+    DRAFT = "draft"
+    APPROVED = "approved"
+    ARCHIVED = "archived"
+
+
+class LinkedInDraft(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str = Field(max_length=200)
+    body: str = Field(max_length=10_000)
+    event_context: str | None = Field(default=None, max_length=5_000)
+    media_references: str | None = Field(default=None, max_length=2_000)
+    status: LinkedInDraftStatus = Field(default=LinkedInDraftStatus.DRAFT)
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
+class LinkedInDraftCreate(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=10_000)
+    event_context: str | None = Field(default=None, max_length=5_000)
+    media_references: str | None = Field(default=None, max_length=2_000)
+
+
+class LinkedInDraftUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    body: str | None = Field(default=None, min_length=1, max_length=10_000)
+    event_context: str | None = Field(default=None, max_length=5_000)
+    media_references: str | None = Field(default=None, max_length=2_000)
+    status: LinkedInDraftStatus | None = None

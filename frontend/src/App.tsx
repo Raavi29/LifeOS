@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { archiveTask, createAssessment, createAttachment, createAgentRun, createAgentSkill, createCourse, createDeadline, createEvent, createNote, createOpportunity, createProject, createReminder, createResearch, createSemester, createStudyItem, createTask, createExamPreparation, createExtracurricular, deleteEvent, dismissReminder, getAssessments, getAttachments, getAgentRuns, getAgentSkills, getCourses, getDeadlines, getEvents, getExamPreparation, getExtracurriculars, getNotes, getOpportunities, getProjects, getReminders, getResearch, getSemesters, getStudyItems, getTasks, updateAssessment, updateAgentSkill, updateDeadline, updateOpportunity, updateProject, updateResearch, updateExamPreparation, updateExtracurricular, updateStudyItem, updateCourse, updateTask } from './api'
-import type { AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentRun, AgentSkill, CalendarEvent, Deadline, ExamPreparation, ExtracurricularRecord, Opportunity, Project, ResearchRecord, Reminder, StudyItem, Task } from './api'
+import { archiveTask, createAssessment, createAttachment, createAgentRun, createAgentSkill, createCourse, createDeadline, createEvent, createNote, createOpportunity, createProject, createReminder, createResearch, createSemester, createStudyItem, createTask, createExamPreparation, createExtracurricular, createLinkedInDraft, createVoiceSample, deleteEvent, dismissReminder, getAssessments, getAttachments, getAgentRuns, getAgentSkills, getCourses, getDeadlines, getEvents, getExamPreparation, getExtracurriculars, getLinkedInDrafts, getNotes, getOpportunities, getProjects, getReminders, getResearch, getSemesters, getStudyItems, getTasks, getVoiceSamples, updateAssessment, updateAgentSkill, updateDeadline, updateOpportunity, updateProject, updateResearch, updateExamPreparation, updateExtracurricular, updateLinkedInDraft, updateStudyItem, updateCourse, updateTask } from './api'
+import type { AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentRun, AgentSkill, CalendarEvent, Deadline, ExamPreparation, ExtracurricularRecord, LinkedInDraft, Opportunity, Project, ResearchRecord, Reminder, StudyItem, Task, WritingVoiceSample } from './api'
 import './App.css'
 
 type TaskFilter = 'all' | 'todo' | 'in_progress' | 'done'
@@ -27,6 +27,8 @@ function App() {
   const [research, setResearch] = useState<ResearchRecord[]>([])
   const [examPreparation, setExamPreparation] = useState<ExamPreparation[]>([])
   const [extracurriculars, setExtracurriculars] = useState<ExtracurricularRecord[]>([])
+  const [voiceSamples, setVoiceSamples] = useState<WritingVoiceSample[]>([])
+  const [linkedinDrafts, setLinkedinDrafts] = useState<LinkedInDraft[]>([])
   const [filter, setFilter] = useState<TaskFilter>('all')
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskPriority, setNewTaskPriority] = useState('2')
@@ -76,6 +78,12 @@ function App() {
   const [newActivityCategory, setNewActivityCategory] = useState('club')
   const [newActivityRole, setNewActivityRole] = useState('')
   const [newActivityStart, setNewActivityStart] = useState('')
+  const [newVoiceTitle, setNewVoiceTitle] = useState('')
+  const [newVoiceContent, setNewVoiceContent] = useState('')
+  const [newDraftTitle, setNewDraftTitle] = useState('')
+  const [newDraftBody, setNewDraftBody] = useState('')
+  const [newDraftContext, setNewDraftContext] = useState('')
+  const [newDraftMedia, setNewDraftMedia] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingTitle, setEditingTitle] = useState('')
   const [editingPriority, setEditingPriority] = useState('2')
@@ -90,8 +98,8 @@ function App() {
     setLoading(true)
     setError(null)
     try {
-      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData, attachmentData, skillData, runData, opportunityData, researchData, examData, activityData] = await Promise.all([
-        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(), getAttachments(), getAgentSkills(), getAgentRuns(), getOpportunities(), getResearch(), getExamPreparation(), getExtracurriculars(),
+      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData, attachmentData, skillData, runData, opportunityData, researchData, examData, activityData, voiceData, draftData] = await Promise.all([
+        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(), getAttachments(), getAgentSkills(), getAgentRuns(), getOpportunities(), getResearch(), getExamPreparation(), getExtracurriculars(), getVoiceSamples(), getLinkedInDrafts(),
       ])
       setTasks(taskData)
       setDeadlines(deadlineData)
@@ -110,6 +118,8 @@ function App() {
       setResearch(researchData)
       setExamPreparation(examData)
       setExtracurriculars(activityData)
+      setVoiceSamples(voiceData)
+      setLinkedinDrafts(draftData)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load LIFEOS data.')
     } finally {
@@ -589,6 +599,52 @@ function App() {
     }
   }
 
+  const handleCreateVoiceSample = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!newVoiceTitle.trim() || !newVoiceContent.trim()) return
+    try {
+      const sample = await createVoiceSample(newVoiceTitle.trim(), newVoiceContent.trim())
+      setVoiceSamples((current) => [sample, ...current])
+      setNewVoiceTitle('')
+      setNewVoiceContent('')
+      setNotice('Voice sample saved locally.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save voice sample.')
+    }
+  }
+
+  const handleCreateDraft = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!newDraftTitle.trim() || !newDraftBody.trim()) return
+    try {
+      const draft = await createLinkedInDraft({
+        title: newDraftTitle.trim(),
+        body: newDraftBody.trim(),
+        event_context: newDraftContext.trim() || undefined,
+        media_references: newDraftMedia.trim() || undefined,
+      })
+      setLinkedinDrafts((current) => [draft, ...current])
+      setNewDraftTitle('')
+      setNewDraftBody('')
+      setNewDraftContext('')
+      setNewDraftMedia('')
+      setNotice('LinkedIn draft saved for review.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save LinkedIn draft.')
+    }
+  }
+
+  const handleDraftStatus = async (draft: LinkedInDraft) => {
+    const nextStatus: LinkedInDraft['status'] = draft.status === 'draft' ? 'approved' : draft.status === 'approved' ? 'archived' : 'draft'
+    try {
+      const updated = await updateLinkedInDraft(draft.id, nextStatus)
+      setLinkedinDrafts((current) => current.map((item) => item.id === updated.id ? updated : item))
+      setNotice(nextStatus === 'approved' ? 'Draft approved for manual publishing.' : 'Draft status updated.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update draft status.')
+    }
+  }
+
   const handleStudyStatus = async (item: StudyItem) => {
     const nextStatus = item.status === 'completed' ? 'planned' : item.status === 'planned' ? 'in_progress' : 'completed'
     try {
@@ -646,9 +702,7 @@ function App() {
           <a className="nav-item" href="#research"><span className="status-dot online" />Research <small>Open</small></a>
           <a className="nav-item" href="#extracurriculars"><span className="status-dot online" />Clubs & activities <small>Open</small></a>
           <a className="nav-item" href="#exams"><span className="status-dot online" />Exam prep <small>Open</small></a>
-          {['Writing assistant'].map((item) => (
-            <div className="planned-item" key={item} aria-disabled="true"><span className="status-dot" />{item}<small>Planned</small></div>
-          ))}
+          <a className="nav-item" href="#writing"><span className="status-dot online" />Writing & LinkedIn <small>Open</small></a>
         </div>
         <div className="sidebar-footer">Build 0.1 · Tasks foundation</div>
       </aside>
@@ -794,6 +848,26 @@ function App() {
             <button className="primary-button" type="submit" disabled={!newActivityTitle.trim() || !newActivityOrganization.trim()}>Add activity</button>
           </form>
           {extracurriculars.length === 0 ? <p className="state">Track clubs, volunteering, leadership, competitions, and other activities here.</p> : <div className="deadline-list">{extracurriculars.slice(0, 8).map((activity) => <article className="deadline" key={activity.id}><div className="deadline-marker" /><div><strong>{activity.title}</strong><p>{activity.organization} · {activity.category}{activity.role ? ` · ${activity.role}` : ''}</p></div><button className="filter" onClick={() => void handleActivityStatus(activity)}>{activity.status}</button></article>)}</div>}
+        </section>
+        <section className="panel career-panel" id="writing">
+          <div className="panel-heading"><div><p className="eyebrow">Workspace</p><h2>Writing & LinkedIn</h2></div><span className="count-badge">{linkedinDrafts.length}</span></div>
+          <p className="upload-help">Drafts are stored locally and require your review. LIFEOS does not connect to LinkedIn or publish automatically.</p>
+          <div className="academic-layout">
+            <form className="task-form" onSubmit={handleCreateVoiceSample}>
+              <input value={newVoiceTitle} onChange={(event) => setNewVoiceTitle(event.target.value)} placeholder="Voice sample title…" aria-label="Voice sample title" />
+              <textarea value={newVoiceContent} onChange={(event) => setNewVoiceContent(event.target.value)} placeholder="Paste a sample of your writing…" aria-label="Voice sample content" rows={4} />
+              <button className="primary-button" type="submit" disabled={!newVoiceTitle.trim() || !newVoiceContent.trim()}>Save voice sample</button>
+            </form>
+            <form className="task-form" onSubmit={handleCreateDraft}>
+              <input value={newDraftTitle} onChange={(event) => setNewDraftTitle(event.target.value)} placeholder="Draft title…" aria-label="Draft title" />
+              <textarea value={newDraftBody} onChange={(event) => setNewDraftBody(event.target.value)} placeholder="Write or paste a draft…" aria-label="Draft body" rows={5} />
+              <input value={newDraftContext} onChange={(event) => setNewDraftContext(event.target.value)} placeholder="Event/context…" aria-label="Draft event context" />
+              <input value={newDraftMedia} onChange={(event) => setNewDraftMedia(event.target.value)} placeholder="Image/file references (optional)…" aria-label="Draft media references" />
+              <button className="primary-button" type="submit" disabled={!newDraftTitle.trim() || !newDraftBody.trim()}>Save draft</button>
+            </form>
+          </div>
+          {linkedinDrafts.length === 0 ? <p className="state">No LinkedIn drafts yet. Save a reviewed draft here after an event.</p> : <div className="deadline-list">{linkedinDrafts.slice(0, 8).map((draft) => <article className="deadline" key={draft.id}><div className="deadline-marker" /><div><strong>{draft.title}</strong><p>{draft.event_context ?? 'No event context'}</p><small>{draft.body}</small></div><button className="filter" onClick={() => void handleDraftStatus(draft)}>{draft.status}</button></article>)}</div>}
+          {voiceSamples.length > 0 && <p className="upload-help">{voiceSamples.length} voice sample{voiceSamples.length === 1 ? '' : 's'} saved locally for future review-assisted drafting.</p>}
         </section>
         <section className="panel academics-panel" id="academics">
           <div className="panel-heading"><div><p className="eyebrow">Workspace</p><h2>Academics</h2></div><span className="count-badge">{studyItems.length}</span></div>

@@ -199,6 +199,24 @@ export interface ExtracurricularRecord {
   updated_at: string
 }
 
+export interface WritingVoiceSample {
+  id: number
+  title: string
+  content: string
+  created_at: string
+}
+
+export interface LinkedInDraft {
+  id: number
+  title: string
+  body: string
+  event_context: string | null
+  media_references: string | null
+  status: 'draft' | 'approved' | 'archived'
+  created_at: string
+  updated_at: string
+}
+
 const api = async <T>(path: string, options?: RequestInit): Promise<T> => {
   const response = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json', ...options?.headers },
@@ -325,6 +343,14 @@ export const createExtracurricular = (payload: {
 }) => api<ExtracurricularRecord>('/extracurriculars', { method: 'POST', body: JSON.stringify(payload) })
 export const updateExtracurricular = (id: number, status: ExtracurricularRecord['status']) =>
   api<ExtracurricularRecord>(`/extracurriculars/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
+export const getVoiceSamples = () => api<WritingVoiceSample[]>('/writing/voice-samples')
+export const createVoiceSample = (title: string, content: string) =>
+  api<WritingVoiceSample>('/writing/voice-samples', { method: 'POST', body: JSON.stringify({ title, content }) })
+export const getLinkedInDrafts = () => api<LinkedInDraft[]>('/writing/linkedin-drafts')
+export const createLinkedInDraft = (payload: { title: string; body: string; event_context?: string; media_references?: string }) =>
+  api<LinkedInDraft>('/writing/linkedin-drafts', { method: 'POST', body: JSON.stringify(payload) })
+export const updateLinkedInDraft = (id: number, status: LinkedInDraft['status']) =>
+  api<LinkedInDraft>(`/writing/linkedin-drafts/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
 export const createEvent = (payload: {
   title: string
   start_at: string

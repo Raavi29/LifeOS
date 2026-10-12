@@ -49,6 +49,10 @@ from .models import (
     ExtracurricularRecord,
     ExtracurricularStatus,
     ExtracurricularUpdate,
+    LinkedInDraft,
+    LinkedInDraftCreate,
+    LinkedInDraftStatus,
+    LinkedInDraftUpdate,
     AcademicNote,
     AcademicNoteCreate,
     AcademicSemester,
@@ -72,6 +76,8 @@ from .models import (
     StudyItemUpdate,
     SemesterCreate,
     utc_now,
+    WritingVoiceSample,
+    WritingVoiceSampleCreate,
 )
 
 
@@ -100,6 +106,64 @@ app.add_middleware(
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.post("/api/writing/voice-samples", response_model=WritingVoiceSample, status_code=201)
+def create_voice_sample(
+    payload: WritingVoiceSampleCreate,
+    session: Session = Depends(get_session),
+) -> WritingVoiceSample:
+    sample = WritingVoiceSample.model_validate(payload)
+    session.add(sample)
+    session.commit()
+    session.refresh(sample)
+    return sample
+
+
+@app.get("/api/writing/voice-samples", response_model=list[WritingVoiceSample])
+def list_voice_samples(session: Session = Depends(get_session)) -> list[WritingVoiceSample]:
+    return list(session.exec(select(WritingVoiceSample).order_by(WritingVoiceSample.created_at.desc())).all())
+
+
+@app.post("/api/writing/linkedin-drafts", response_model=LinkedInDraft, status_code=201)
+def create_linkedin_draft(
+    payload: LinkedInDraftCreate,
+    session: Session = Depends(get_session),
+) -> LinkedInDraft:
+    draft = LinkedInDraft.model_validate(payload)
+    session.add(draft)
+    session.commit()
+    session.refresh(draft)
+    return draft
+
+
+@app.get("/api/writing/linkedin-drafts", response_model=list[LinkedInDraft])
+def list_linkedin_drafts(
+    status: LinkedInDraftStatus | None = Query(default=None),
+    session: Session = Depends(get_session),
+) -> list[LinkedInDraft]:
+    statement = select(LinkedInDraft).order_by(LinkedInDraft.created_at.desc())
+    if status is not None:
+        statement = statement.where(LinkedInDraft.status == status)
+    return list(session.exec(statement).all())
+
+
+@app.patch("/api/writing/linkedin-drafts/{draft_id}", response_model=LinkedInDraft)
+def update_linkedin_draft(
+    draft_id: int,
+    payload: LinkedInDraftUpdate,
+    session: Session = Depends(get_session),
+) -> LinkedInDraft:
+    draft = session.get(LinkedInDraft, draft_id)
+    if draft is None:
+        raise HTTPException(status_code=404, detail="LinkedIn draft not found")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(draft, key, value)
+    draft.updated_at = utc_now()
+    session.add(draft)
+    session.commit()
+    session.refresh(draft)
+    return draft
 
 
 @app.post("/api/extracurriculars", response_model=ExtracurricularRecord, status_code=201)

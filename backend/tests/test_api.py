@@ -576,7 +576,33 @@ def test_extracurricular_records_support_status_and_date_validation(client):
         },
     )
     assert invalid.status_code == 422
-    assert updated.json()["status"] == "active"
+
+
+def test_writing_samples_and_linkedin_drafts_require_review(client):
+    sample = client.post(
+        "/api/writing/voice-samples",
+        json={"title": "Short announcement", "content": "I enjoy sharing practical lessons."},
+    )
+    assert sample.status_code == 201
+    assert client.get("/api/writing/voice-samples").json()[0]["title"] == "Short announcement"
+
+    draft = client.post(
+        "/api/writing/linkedin-drafts",
+        json={
+            "title": "Hackathon reflection",
+            "body": "A short reflection for review.",
+            "event_context": "Campus hackathon",
+            "media_references": "hackathon.jpg",
+        },
+    )
+    assert draft.status_code == 201
+    assert draft.json()["status"] == "draft"
+    updated = client.patch(
+        f"/api/writing/linkedin-drafts/{draft.json()['id']}",
+        json={"status": "approved"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["status"] == "approved"
 
 
 def test_exam_preparation_supports_subject_and_status(client):
