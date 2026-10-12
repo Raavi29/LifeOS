@@ -1,0 +1,140 @@
+export type TaskStatus = 'todo' | 'in_progress' | 'done'
+export type DeadlineStatus = 'open' | 'completed'
+export type ProjectStatus = 'active' | 'paused' | 'completed'
+export type ReminderStatus = 'pending' | 'dismissed'
+
+export interface Task {
+  id: number
+  title: string
+  description: string | null
+  status: TaskStatus
+  archived: boolean
+  priority: number
+  due_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface Deadline {
+  id: number
+  title: string
+  due_at: string
+  status: DeadlineStatus
+  source: string
+  description: string | null
+  task_id: number | null
+  created_at: string
+}
+
+export interface Project {
+  id: number
+  name: string
+  description: string | null
+  status: ProjectStatus
+  target_date: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CalendarEvent {
+  id: number
+  title: string
+  start_at: string
+  end_at: string
+  event_type: string
+  location: string | null
+  task_id: number | null
+  project_id: number | null
+  created_at: string
+}
+
+export interface Reminder {
+  id: number
+  title: string
+  remind_at: string
+  status: ReminderStatus
+  delivery: 'in_app'
+  task_id: number | null
+  deadline_id: number | null
+  created_at: string
+}
+
+export interface AcademicCourse {
+  id: number
+  name: string
+  code: string | null
+  semester: string | null
+  status: 'active' | 'completed'
+  created_at: string
+}
+
+export interface StudyItem {
+  id: number
+  title: string
+  item_type: string
+  status: 'planned' | 'in_progress' | 'completed'
+  course_id: number | null
+  task_id: number | null
+  created_at: string
+}
+
+const api = async <T>(path: string, options?: RequestInit): Promise<T> => {
+  const response = await fetch(`/api${path}`, {
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    ...options,
+  })
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null) as { detail?: string } | null
+    throw new Error(detail?.detail ?? `Request failed (${response.status})`)
+  }
+  return response.json() as Promise<T>
+}
+
+export const getTasks = () => api<Task[]>('/tasks')
+export const searchTasks = (search: string) =>
+  api<Task[]>(`/tasks?search=${encodeURIComponent(search)}`)
+export const createTask = (payload: { title: string; priority?: number; due_at?: string }) =>
+  api<Task>('/tasks', { method: 'POST', body: JSON.stringify(payload) })
+export const updateTask = (id: number, changes: Partial<Pick<Task, 'title' | 'status' | 'priority' | 'due_at'>>) =>
+  api<Task>(`/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(changes) })
+export const archiveTask = (id: number) =>
+  api<Task>(`/tasks/${id}/archive`, { method: 'POST' })
+export const getDeadlines = () => api<Deadline[]>('/deadlines')
+export const createDeadline = (payload: {
+  title: string
+  due_at: string
+  source: string
+  task_id?: number
+}) => api<Deadline>('/deadlines', { method: 'POST', body: JSON.stringify(payload) })
+export const updateDeadline = (id: number, status: DeadlineStatus) =>
+  api<Deadline>(`/deadlines/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
+export const getProjects = () => api<Project[]>('/projects')
+export const createProject = (payload: { name: string; target_date?: string }) =>
+  api<Project>('/projects', { method: 'POST', body: JSON.stringify(payload) })
+export const updateProject = (id: number, changes: Partial<Pick<Project, 'name' | 'description' | 'status' | 'target_date'>>) =>
+  api<Project>(`/projects/${id}`, { method: 'PATCH', body: JSON.stringify(changes) })
+export const getEvents = () => api<CalendarEvent[]>('/events')
+export const getReminders = () => api<Reminder[]>('/reminders?status=pending')
+export const createReminder = (title: string, remind_at: string, task_id?: number) =>
+  api<Reminder>('/reminders', { method: 'POST', body: JSON.stringify({ title, remind_at, task_id }) })
+export const dismissReminder = (id: number) =>
+  api<Reminder>(`/reminders/${id}/dismiss`, { method: 'POST' })
+export const getCourses = () => api<AcademicCourse[]>('/academics/courses')
+export const createCourse = (name: string, code?: string) =>
+  api<AcademicCourse>('/academics/courses', { method: 'POST', body: JSON.stringify({ name, code }) })
+export const updateCourse = (id: number, status: AcademicCourse['status']) =>
+  api<AcademicCourse>(`/academics/courses/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
+export const getStudyItems = () => api<StudyItem[]>('/academics/study-items')
+export const createStudyItem = (title: string, course_id?: number) =>
+  api<StudyItem>('/academics/study-items', { method: 'POST', body: JSON.stringify({ title, course_id }) })
+export const updateStudyItem = (id: number, status: StudyItem['status']) =>
+  api<StudyItem>(`/academics/study-items/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
+export const createEvent = (payload: {
+  title: string
+  start_at: string
+  end_at: string
+  event_type?: string
+  project_id?: number
+}) => api<CalendarEvent>('/events', { method: 'POST', body: JSON.stringify(payload) })
+export const deleteEvent = (id: number) =>
+  api<void>(`/events/${id}`, { method: 'DELETE' })

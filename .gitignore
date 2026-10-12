@@ -20,6 +20,10 @@ frontend/dist/
 data/*.db
 data/*.sqlite
 data/*.sqlite3
+data/backups/*
+!data/backups/.gitkeep
+*.db-wal
+*.db-shm
 data/uploads/*
 !data/uploads/.gitkeep
 logs/*.jsonl

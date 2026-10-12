@@ -1,0 +1,126 @@
+import json
+import os
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from typing import Any
+
+from sqlmodel import Session, select
+
+from . import database
+from .database import DATABASE_PATH
+from .models import AcademicCourse, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task
+
+
+def _check_integrity(path: Path) -> None:
+    connection = sqlite3.connect(path)
+    try:
+        result = connection.execute("PRAGMA integrity_check").fetchone()
+    finally:
+        connection.close()
+    if result != ("ok",):
+        raise ValueError(f"SQLite integrity check failed for {path}")
+
+
+def backup_database(destination: Path) -> Path:
+    """Create an integrity-checked SQLite backup without changing the live database."""
+    destination = destination.resolve()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    source = Path(database.engine.url.database or DATABASE_PATH).resolve()
+    if not source.exists():
+        database.init_db()
+    if destination.exists():
+        raise FileExistsError(f"Backup already exists: {destination}")
+
+    source_connection = sqlite3.connect(source)
+    target_connection = sqlite3.connect(destination)
+    try:
+        source_connection.backup(target_connection)
+    finally:
+        target_connection.close()
+        source_connection.close()
+    _check_integrity(destination)
+    return destination
+
+
+def export_json(destination: Path) -> Path:
+    """Export supported user records in a portable, human-readable JSON format."""
+    destination = destination.resolve()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.exists():
+        raise FileExistsError(f"Export already exists: {destination}")
+
+    with Session(database.engine) as session:
+        payload: dict[str, Any] = {
+            "format": "lifeos-json",
+            "version": 1,
+            "exported_at": datetime.now(timezone.utc).isoformat(),
+            "tasks": [task.model_dump(mode="json") for task in session.exec(select(Task)).all()],
+            "deadlines": [
+                deadline.model_dump(mode="json")
+                for deadline in session.exec(select(Deadline)).all()
+            ],
+            "projects": [
+                project.model_dump(mode="json") for project in session.exec(select(Project)).all()
+            ],
+            "events": [
+                event.model_dump(mode="json")
+                for event in session.exec(select(CalendarEvent)).all()
+            ],
+            "reminders": [
+                reminder.model_dump(mode="json")
+                for reminder in session.exec(select(Reminder)).all()
+            ],
+            "courses": [
+                course.model_dump(mode="json")
+                for course in session.exec(select(AcademicCourse)).all()
+            ],
+            "study_items": [
+                item.model_dump(mode="json")
+                for item in session.exec(select(StudyItem)).all()
+            ],
+        }
+    destination.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return destination
+
+
+def restore_database(source: Path, destination: Path = DATABASE_PATH) -> Path:
+    """Atomically restore a validated SQLite backup with explicit overwrite protection."""
+    source = source.resolve()
+    destination = destination.resolve()
+    if not source.exists():
+        raise FileNotFoundError(f"Restore source does not exist: {source}")
+    if source == destination:
+        raise ValueError("Restore source and destination must be different")
+    if destination.exists():
+        raise FileExistsError(
+            f"Restore destination already exists; move it first to confirm overwrite: {destination}"
+        )
+
+    _check_integrity(source)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: str | None = None
+    try:
+        with NamedTemporaryFile(
+            mode="wb",
+            suffix=".sqlite3",
+            prefix=f"{destination.stem}-restore-",
+            dir=destination.parent,
+            delete=False,
+        ) as temporary:
+            temporary_path = temporary.name
+        source_connection = sqlite3.connect(source)
+        target_connection = sqlite3.connect(temporary_path)
+        try:
+            source_connection.backup(target_connection)
+        finally:
+            target_connection.close()
+            source_connection.close()
+        _check_integrity(Path(temporary_path))
+        os.replace(temporary_path, destination)
+        temporary_path = None
+    finally:
+        if temporary_path is not None:
+            Path(temporary_path).unlink(missing_ok=True)
+    return destination

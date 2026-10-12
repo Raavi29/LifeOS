@@ -1,0 +1,70 @@
+﻿# LIFEOS implementation status
+
+Last reviewed: 2026-10-13
+
+## Current milestone
+
+**Milestone 2 — Shared productivity core: in progress**
+
+The repository has a React/Vite frontend, a FastAPI/SQLModel backend, a local SQLite
+path, a connected task/deadline dashboard, reproducible backend dependencies, and
+focused backend API tests. The persistence layer now records schema version 6 and
+provides integrity-checked SQLite backup, portable JSON export, and atomic restore
+helpers with overwrite protection.
+
+## Verified baseline
+
+- Git branch: `master`
+- Git history: one initial scaffold commit
+- Backend tests: `17 passed` with `.\.venv\Scripts\python.exe -m pytest backend\tests -q`
+- Frontend build: passed with `npm run build`
+- Frontend lint: passed without warnings
+- `git diff --check`: passed
+
+## Implemented
+
+- Health endpoint
+- Task create/list/get/update/status operations
+- Deadline create/list operations with optional task links
+- Deadline completion and reopening
+- UTC-offset validation for API date/time values
+- Project-root-relative SQLite database path
+- Environment-configurable local CORS
+- Typed frontend API client
+- Responsive dashboard with task filters, editing, completion, deadlines, and planned
+  workspace labels
+- Windows PowerShell setup and validation documentation
+- Git exclusions for environments, databases, uploads, caches, secrets, and builds
+- Schema version table initialized during application startup
+- Backup, JSON export, and atomic restore helpers with tests
+- Shared `Project` and `CalendarEvent` entities with linked API operations
+- Connected project creation/completion and focus-block scheduling UI
+- Project target-date entry and display
+- Calendar event editing/deletion with overlap validation
+- Schema version 3 migration for non-destructive task archiving
+- Task search and safe archive operation
+- Task priority and due-date entry in the dashboard
+- Task priority and due-date editing in the dashboard
+- Calendar event overlap detection
+- Deterministic daily/weekly recurring-task generation with duplicate protection
+- Explicit in-app reminders with task/deadline links and dismiss actions
+- Initial academics workspace for courses and study topics linked to tasks
+- Academic course completion and study-topic status progression
+
+## Known limitations
+
+- Schema transitions through version 6 are implemented; future schema changes require a
+  named migration step and compatibility test.
+- Backup/export/restore helpers and a documented user-facing PowerShell CLI exist.
+- No background/closed-browser notification delivery or full domain workspaces.
+- No authenticated cross-device sync; the live SQLite file must remain local.
+- No reliable closed-browser notification mechanism.
+- No first user-facing Git checkpoint has been created for the current uncommitted work.
+
+## Next highest-priority milestone
+
+**Next step in Milestone 2 — Shared productivity core**
+
+Next, expand the shared core with richer project/task metadata and calendar views,
+then add the first bounded career or exam workspace. Each new persisted entity must
+include migration, export coverage, API tests, and a usable dashboard surface.

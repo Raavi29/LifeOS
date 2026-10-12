@@ -1,0 +1,121 @@
+from collections.abc import Generator
+from pathlib import Path
+
+from sqlmodel import Session, SQLModel, create_engine, text
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATABASE_PATH = PROJECT_ROOT / "data" / "lifeos.db"
+DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+CURRENT_SCHEMA_VERSION = 6
+
+engine = create_engine(
+    f"sqlite:///{DATABASE_PATH}",
+    connect_args={"check_same_thread": False},
+)
+
+
+def init_db() -> None:
+    SQLModel.metadata.create_all(engine)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS schema_version (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    version INTEGER NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+        )
+        existing_version = connection.execute(
+            text("SELECT version FROM schema_version WHERE id = 1")
+        ).scalar_one_or_none()
+        if existing_version is None:
+            connection.execute(
+                text(
+                    """
+                    INSERT INTO schema_version (id, version, updated_at)
+                    VALUES (1, :version, CURRENT_TIMESTAMP)
+                    """
+                ),
+                {"version": CURRENT_SCHEMA_VERSION},
+            )
+        elif existing_version in (1, 2, 3, 4, 5):
+            # Version 2 adds shared tables; version 3 adds archiving; version 4
+            # adds deterministic recurring-task metadata.
+            columns = connection.execute(text("PRAGMA table_info(task)")).fetchall()
+            if not any(column[1] == "archived" for column in columns):
+                connection.execute(
+                    text("ALTER TABLE task ADD COLUMN archived BOOLEAN NOT NULL DEFAULT 0")
+                )
+            if not any(column[1] == "recurrence_rule" for column in columns):
+                connection.execute(text("ALTER TABLE task ADD COLUMN recurrence_rule VARCHAR"))
+            if not any(column[1] == "recurrence_parent_id" for column in columns):
+                connection.execute(text("ALTER TABLE task ADD COLUMN recurrence_parent_id INTEGER"))
+            connection.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS reminder (
+                        id INTEGER PRIMARY KEY,
+                        title VARCHAR NOT NULL,
+                        remind_at DATETIME NOT NULL,
+                        status VARCHAR NOT NULL DEFAULT 'pending',
+                        delivery VARCHAR NOT NULL DEFAULT 'in_app',
+                        task_id INTEGER,
+                        deadline_id INTEGER,
+                        created_at DATETIME NOT NULL
+                    )
+                    """
+                )
+            )
+            connection.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS academic_course (
+                        id INTEGER PRIMARY KEY,
+                        name VARCHAR NOT NULL,
+                        code VARCHAR,
+                        semester VARCHAR,
+                        status VARCHAR NOT NULL DEFAULT 'active',
+                        created_at DATETIME NOT NULL
+                    )
+                    """
+                )
+            )
+            connection.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS study_item (
+                        id INTEGER PRIMARY KEY,
+                        title VARCHAR NOT NULL,
+                        item_type VARCHAR NOT NULL DEFAULT 'topic',
+                        status VARCHAR NOT NULL DEFAULT 'planned',
+                        course_id INTEGER,
+                        task_id INTEGER,
+                        created_at DATETIME NOT NULL
+                    )
+                    """
+                )
+            )
+            connection.execute(
+                text(
+                    """
+                    UPDATE schema_version
+                    SET version = :version, updated_at = CURRENT_TIMESTAMP
+                    WHERE id = 1
+                    """
+                ),
+                {"version": CURRENT_SCHEMA_VERSION},
+            )
+        elif existing_version != CURRENT_SCHEMA_VERSION:
+            raise RuntimeError(
+                f"Unsupported database schema version {existing_version}; "
+                f"expected {CURRENT_SCHEMA_VERSION}"
+            )
+
+
+def get_session() -> Generator[Session, None, None]:
+    with Session(engine) as session:
+        yield session

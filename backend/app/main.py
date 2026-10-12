@@ -1,0 +1,464 @@
+from contextlib import asynccontextmanager
+from datetime import timedelta
+import os
+
+from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from sqlmodel import Session, select
+
+from .database import get_session, init_db
+from .models import (
+    Deadline,
+    DeadlineCreate,
+    DeadlineStatus,
+    DeadlineUpdate,
+    CalendarEvent,
+    CalendarEventCreate,
+    CalendarEventUpdate,
+    AcademicCourse,
+    CourseCreate,
+    CourseUpdate,
+    CourseStatus,
+    Project,
+    ProjectCreate,
+    ProjectStatus,
+    ProjectUpdate,
+    Reminder,
+    ReminderCreate,
+    ReminderStatus,
+    Task,
+    TaskCreate,
+    TaskStatus,
+    TaskUpdate,
+    StudyItem,
+    StudyItemCreate,
+    StudyItemStatus,
+    StudyItemUpdate,
+    utc_now,
+)
+
+
+def allowed_origins() -> list[str]:
+    configured = os.getenv("LIFEOS_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+    return [origin.strip() for origin in configured.split(",") if origin.strip()]
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(title="LIFEOS API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins(),
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/api/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.post("/api/tasks", response_model=Task, status_code=201)
+def create_task(payload: TaskCreate, session: Session = Depends(get_session)) -> Task:
+    task = Task.model_validate(payload)
+    session.add(task)
+    session.commit()
+    session.refresh(task)
+    return task
+
+
+@app.get("/api/tasks", response_model=list[Task])
+def list_tasks(
+    status: TaskStatus | None = Query(default=None),
+    search: str | None = Query(default=None, min_length=1, max_length=100),
+    include_archived: bool = Query(default=False),
+    session: Session = Depends(get_session),
+) -> list[Task]:
+    statement = select(Task).order_by(Task.created_at.desc())
+    if status is not None:
+        statement = statement.where(Task.status == status)
+    if not include_archived:
+        statement = statement.where(Task.archived.is_(False))
+    if search is not None:
+        statement = statement.where(Task.title.contains(search))
+    return list(session.exec(statement).all())
+
+
+@app.get("/api/tasks/{task_id}", response_model=Task)
+def get_task(task_id: int, session: Session = Depends(get_session)) -> Task:
+    task = session.get(Task, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
+
+
+@app.patch("/api/tasks/{task_id}", response_model=Task)
+def update_task(
+    task_id: int,
+    payload: TaskUpdate,
+    session: Session = Depends(get_session),
+) -> Task:
+    task = session.get(Task, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    changes = payload.model_dump(exclude_unset=True)
+    for key, value in changes.items():
+        setattr(task, key, value)
+    task.updated_at = utc_now()
+    session.add(task)
+    session.commit()
+    session.refresh(task)
+    return task
+
+
+@app.post("/api/tasks/{task_id}/archive", response_model=Task)
+def archive_task(task_id: int, session: Session = Depends(get_session)) -> Task:
+    task = session.get(Task, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    task.archived = True
+    task.updated_at = utc_now()
+    session.add(task)
+    session.commit()
+    session.refresh(task)
+    return task
+
+
+@app.post("/api/tasks/{task_id}/generate-next", response_model=Task, status_code=201)
+def generate_next_task(task_id: int, session: Session = Depends(get_session)) -> Task:
+    source = session.get(Task, task_id)
+    if source is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if source.recurrence_rule is None or source.due_at is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Task needs a daily or weekly recurrence_rule and due_at",
+        )
+    interval = timedelta(days=1 if source.recurrence_rule == "daily" else 7)
+    next_due = source.due_at + interval
+    parent_id = source.recurrence_parent_id or source.id
+    existing = session.exec(
+        select(Task).where(
+            Task.recurrence_parent_id == parent_id,
+            Task.due_at == next_due,
+        )
+    ).first()
+    if existing is not None:
+        return existing
+    next_task = Task(
+        title=source.title,
+        description=source.description,
+        priority=source.priority,
+        due_at=next_due,
+        recurrence_rule=source.recurrence_rule,
+        recurrence_parent_id=parent_id,
+    )
+    session.add(next_task)
+    session.commit()
+    session.refresh(next_task)
+    return next_task
+
+
+@app.post("/api/deadlines", response_model=Deadline, status_code=201)
+def create_deadline(
+    payload: DeadlineCreate,
+    session: Session = Depends(get_session),
+) -> Deadline:
+    if payload.task_id is not None and session.get(Task, payload.task_id) is None:
+        raise HTTPException(status_code=400, detail="Linked task not found")
+    deadline = Deadline.model_validate(payload)
+    session.add(deadline)
+    session.commit()
+    session.refresh(deadline)
+    return deadline
+
+
+@app.get("/api/deadlines", response_model=list[Deadline])
+def list_deadlines(
+    status: DeadlineStatus | None = Query(default=None),
+    session: Session = Depends(get_session),
+) -> list[Deadline]:
+    statement = select(Deadline).order_by(Deadline.due_at)
+    if status is not None:
+        statement = statement.where(Deadline.status == status)
+    return list(session.exec(statement).all())
+
+
+@app.patch("/api/deadlines/{deadline_id}", response_model=Deadline)
+def update_deadline(
+    deadline_id: int,
+    payload: DeadlineUpdate,
+    session: Session = Depends(get_session),
+) -> Deadline:
+    deadline = session.get(Deadline, deadline_id)
+    if deadline is None:
+        raise HTTPException(status_code=404, detail="Deadline not found")
+    if payload.task_id is not None and session.get(Task, payload.task_id) is None:
+        raise HTTPException(status_code=400, detail="Linked task not found")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(deadline, key, value)
+    session.add(deadline)
+    session.commit()
+    session.refresh(deadline)
+    return deadline
+
+
+@app.post("/api/projects", response_model=Project, status_code=201)
+def create_project(
+    payload: ProjectCreate,
+    session: Session = Depends(get_session),
+) -> Project:
+    project = Project.model_validate(payload)
+    session.add(project)
+    session.commit()
+    session.refresh(project)
+    return project
+
+
+@app.get("/api/projects", response_model=list[Project])
+def list_projects(
+    status: ProjectStatus | None = Query(default=None),
+    session: Session = Depends(get_session),
+) -> list[Project]:
+    statement = select(Project).order_by(Project.updated_at.desc())
+    if status is not None:
+        statement = statement.where(Project.status == status)
+    return list(session.exec(statement).all())
+
+
+@app.patch("/api/projects/{project_id}", response_model=Project)
+def update_project(
+    project_id: int,
+    payload: ProjectUpdate,
+    session: Session = Depends(get_session),
+) -> Project:
+    project = session.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(project, key, value)
+    project.updated_at = utc_now()
+    session.add(project)
+    session.commit()
+    session.refresh(project)
+    return project
+
+
+@app.post("/api/events", response_model=CalendarEvent, status_code=201)
+def create_event(
+    payload: CalendarEventCreate,
+    session: Session = Depends(get_session),
+) -> CalendarEvent:
+    if payload.task_id is not None and session.get(Task, payload.task_id) is None:
+        raise HTTPException(status_code=400, detail="Linked task not found")
+    if payload.project_id is not None and session.get(Project, payload.project_id) is None:
+        raise HTTPException(status_code=400, detail="Linked project not found")
+    conflict = session.exec(
+        select(CalendarEvent).where(
+            CalendarEvent.start_at < payload.end_at,
+            CalendarEvent.end_at > payload.start_at,
+        )
+    ).first()
+    if conflict is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Event conflicts with existing event {conflict.id}",
+        )
+    event = CalendarEvent.model_validate(payload)
+    session.add(event)
+    session.commit()
+    session.refresh(event)
+    return event
+
+
+@app.get("/api/events", response_model=list[CalendarEvent])
+def list_events(session: Session = Depends(get_session)) -> list[CalendarEvent]:
+    statement = select(CalendarEvent).order_by(CalendarEvent.start_at)
+    return list(session.exec(statement).all())
+
+
+@app.patch("/api/events/{event_id}", response_model=CalendarEvent)
+def update_event(
+    event_id: int,
+    payload: CalendarEventUpdate,
+    session: Session = Depends(get_session),
+) -> CalendarEvent:
+    event = session.get(CalendarEvent, event_id)
+    if event is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    changes = payload.model_dump(exclude_unset=True)
+    task_id = changes.get("task_id", event.task_id)
+    project_id = changes.get("project_id", event.project_id)
+    if task_id is not None and session.get(Task, task_id) is None:
+        raise HTTPException(status_code=400, detail="Linked task not found")
+    if project_id is not None and session.get(Project, project_id) is None:
+        raise HTTPException(status_code=400, detail="Linked project not found")
+    start_at = changes.get("start_at", event.start_at)
+    end_at = changes.get("end_at", event.end_at)
+    if end_at <= start_at:
+        raise HTTPException(status_code=422, detail="end_at must be after start_at")
+    conflict = session.exec(
+        select(CalendarEvent).where(
+            CalendarEvent.id != event_id,
+            CalendarEvent.start_at < end_at,
+            CalendarEvent.end_at > start_at,
+        )
+    ).first()
+    if conflict is not None:
+        raise HTTPException(status_code=409, detail=f"Event conflicts with existing event {conflict.id}")
+    for key, value in changes.items():
+        setattr(event, key, value)
+    session.add(event)
+    session.commit()
+    session.refresh(event)
+    return event
+
+
+@app.delete("/api/events/{event_id}", status_code=204)
+def delete_event(event_id: int, session: Session = Depends(get_session)) -> None:
+    event = session.get(CalendarEvent, event_id)
+    if event is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    session.delete(event)
+    session.commit()
+
+
+@app.post("/api/reminders", response_model=Reminder, status_code=201)
+def create_reminder(
+    payload: ReminderCreate,
+    session: Session = Depends(get_session),
+) -> Reminder:
+    if payload.task_id is not None and session.get(Task, payload.task_id) is None:
+        raise HTTPException(status_code=400, detail="Linked task not found")
+    if payload.deadline_id is not None and session.get(Deadline, payload.deadline_id) is None:
+        raise HTTPException(status_code=400, detail="Linked deadline not found")
+    reminder = Reminder.model_validate(payload)
+    session.add(reminder)
+    session.commit()
+    session.refresh(reminder)
+    return reminder
+
+
+@app.get("/api/reminders", response_model=list[Reminder])
+def list_reminders(
+    status: ReminderStatus | None = Query(default=None),
+    session: Session = Depends(get_session),
+) -> list[Reminder]:
+    statement = select(Reminder).order_by(Reminder.remind_at)
+    if status is not None:
+        statement = statement.where(Reminder.status == status)
+    return list(session.exec(statement).all())
+
+
+@app.post("/api/reminders/{reminder_id}/dismiss", response_model=Reminder)
+def dismiss_reminder(reminder_id: int, session: Session = Depends(get_session)) -> Reminder:
+    reminder = session.get(Reminder, reminder_id)
+    if reminder is None:
+        raise HTTPException(status_code=404, detail="Reminder not found")
+    reminder.status = ReminderStatus.DISMISSED
+    session.add(reminder)
+    session.commit()
+    session.refresh(reminder)
+    return reminder
+
+
+@app.post("/api/academics/courses", response_model=AcademicCourse, status_code=201)
+def create_course(
+    payload: CourseCreate,
+    session: Session = Depends(get_session),
+) -> AcademicCourse:
+    course = AcademicCourse.model_validate(payload)
+    session.add(course)
+    session.commit()
+    session.refresh(course)
+    return course
+
+
+@app.get("/api/academics/courses", response_model=list[AcademicCourse])
+def list_courses(
+    status: CourseStatus | None = Query(default=None),
+    session: Session = Depends(get_session),
+) -> list[AcademicCourse]:
+    statement = select(AcademicCourse).order_by(AcademicCourse.created_at.desc())
+    if status is not None:
+        statement = statement.where(AcademicCourse.status == status)
+    return list(session.exec(statement).all())
+
+
+@app.patch("/api/academics/courses/{course_id}", response_model=AcademicCourse)
+def update_course(
+    course_id: int,
+    payload: CourseUpdate,
+    session: Session = Depends(get_session),
+) -> AcademicCourse:
+    course = session.get(AcademicCourse, course_id)
+    if course is None:
+        raise HTTPException(status_code=404, detail="Course not found")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(course, key, value)
+    session.add(course)
+    session.commit()
+    session.refresh(course)
+    return course
+
+
+@app.post("/api/academics/study-items", response_model=StudyItem, status_code=201)
+def create_study_item(
+    payload: StudyItemCreate,
+    session: Session = Depends(get_session),
+) -> StudyItem:
+    if payload.course_id is not None and session.get(AcademicCourse, payload.course_id) is None:
+        raise HTTPException(status_code=400, detail="Linked course not found")
+    if payload.task_id is not None and session.get(Task, payload.task_id) is None:
+        raise HTTPException(status_code=400, detail="Linked task not found")
+    item = StudyItem.model_validate(payload)
+    session.add(item)
+    session.commit()
+    session.refresh(item)
+    return item
+
+
+@app.get("/api/academics/study-items", response_model=list[StudyItem])
+def list_study_items(
+    status: StudyItemStatus | None = Query(default=None),
+    course_id: int | None = Query(default=None),
+    session: Session = Depends(get_session),
+) -> list[StudyItem]:
+    statement = select(StudyItem).order_by(StudyItem.created_at.desc())
+    if status is not None:
+        statement = statement.where(StudyItem.status == status)
+    if course_id is not None:
+        statement = statement.where(StudyItem.course_id == course_id)
+    return list(session.exec(statement).all())
+
+
+@app.patch("/api/academics/study-items/{item_id}", response_model=StudyItem)
+def update_study_item(
+    item_id: int,
+    payload: StudyItemUpdate,
+    session: Session = Depends(get_session),
+) -> StudyItem:
+    item = session.get(StudyItem, item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Study item not found")
+    changes = payload.model_dump(exclude_unset=True)
+    if changes.get("course_id", item.course_id) is not None and session.get(
+        AcademicCourse, changes.get("course_id", item.course_id)
+    ) is None:
+        raise HTTPException(status_code=400, detail="Linked course not found")
+    if changes.get("task_id", item.task_id) is not None and session.get(
+        Task, changes.get("task_id", item.task_id)
+    ) is None:
+        raise HTTPException(status_code=400, detail="Linked task not found")
+    for key, value in changes.items():
+        setattr(item, key, value)
+    session.add(item)
+    session.commit()
+    session.refresh(item)
+    return item
