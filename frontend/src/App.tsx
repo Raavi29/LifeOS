@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { archiveTask, createAssessment, createCourse, createDeadline, createEvent, createNote, createProject, createReminder, createSemester, createStudyItem, createTask, deleteEvent, dismissReminder, getAssessments, getCourses, getDeadlines, getEvents, getNotes, getProjects, getReminders, getSemesters, getStudyItems, getTasks, updateAssessment, updateDeadline, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
-import type { AcademicAssessment, AcademicCourse, AcademicNote, AcademicSemester, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task } from './api'
+import { archiveTask, createAssessment, createAttachment, createCourse, createDeadline, createEvent, createNote, createProject, createReminder, createSemester, createStudyItem, createTask, deleteEvent, dismissReminder, getAssessments, getAttachments, getCourses, getDeadlines, getEvents, getNotes, getProjects, getReminders, getSemesters, getStudyItems, getTasks, updateAssessment, updateDeadline, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
+import type { AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task } from './api'
 import './App.css'
 
 type TaskFilter = 'all' | 'todo' | 'in_progress' | 'done'
@@ -20,6 +20,7 @@ function App() {
   const [notes, setNotes] = useState<AcademicNote[]>([])
   const [semesters, setSemesters] = useState<AcademicSemester[]>([])
   const [assessments, setAssessments] = useState<AcademicAssessment[]>([])
+  const [attachments, setAttachments] = useState<AcademicAttachment[]>([])
   const [filter, setFilter] = useState<TaskFilter>('all')
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskPriority, setNewTaskPriority] = useState('2')
@@ -58,8 +59,8 @@ function App() {
     setLoading(true)
     setError(null)
     try {
-      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData] = await Promise.all([
-        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(),
+      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData, attachmentData] = await Promise.all([
+        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(), getAttachments(),
       ])
       setTasks(taskData)
       setDeadlines(deadlineData)
@@ -71,6 +72,7 @@ function App() {
       setNotes(noteData)
       setSemesters(semesterData)
       setAssessments(assessmentData)
+      setAttachments(attachmentData)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load LIFEOS data.')
     } finally {
@@ -286,23 +288,39 @@ function App() {
       const input = form.elements.namedItem('note-file') as HTMLInputElement | null
       const file = input?.files?.[0]
       if (!file) return
-      if (!/\.(txt|md|json)$/i.test(file.name)) {
-        setError('Notes must be .txt, .md, or .json files.')
+      if (file.size > 15 * 1024 * 1024) {
+        setError('Files must be 15 MB or smaller.')
         return
       }
 
       try {
-        const content = await file.text()
-        const note = await createNote({
-          title: file.name.replace(/\.[^.]+$/, ''),
-          filename: file.name,
-          content,
-          semester: newSemester.trim() || undefined,
-        })
-        setNotes((current) => [note, ...current])
+        if (/\.(txt|md|json)$/i.test(file.name)) {
+          const content = await file.text()
+          const note = await createNote({
+            title: file.name.replace(/\.[^.]+$/, ''),
+            filename: file.name,
+            content,
+            semester: newSemester.trim() || undefined,
+          })
+          setNotes((current) => [note, ...current])
+        } else {
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(String(reader.result))
+            reader.onerror = () => reject(new Error('Unable to read the selected file.'))
+            reader.readAsDataURL(file)
+          })
+          const attachment = await createAttachment({
+            filename: file.name,
+            media_type: file.type || 'application/octet-stream',
+            content_base64: dataUrl.split(',', 2)[1] ?? '',
+            semester: newSemester.trim() || undefined,
+          })
+          setAttachments((current) => [attachment, ...current])
+        }
         setNewSemester('')
         if (input) input.value = ''
-        setNotice('Note uploaded to your local LIFEOS database.')
+        setNotice('File saved to your local LIFEOS database.')
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unable to upload note.')
     }
@@ -551,12 +569,14 @@ function App() {
           {assessments.length > 0 && <div className="assessment-list"><p className="eyebrow">Assignments and exams</p>{assessments.slice(0, 6).map((assessment) => <article className={assessment.status === 'completed' ? 'deadline completed' : 'deadline'} key={assessment.id}><div className="deadline-marker" /><div><strong>{assessment.title}</strong><p>{assessment.assessment_type} · {courses.find((course) => course.id === assessment.course_id)?.name ?? 'General'} · {formatDate(assessment.due_at)}</p></div><button className="filter" onClick={() => void handleAssessmentStatus(assessment)}>{assessment.status === 'completed' ? 'Reopen' : 'Complete'}</button></article>)}</div>}
           {studyItems.length === 0 ? <p className="state">Add a course or study topic to start your academic workspace.</p> : <ul className="task-list">{studyItems.slice(0, 5).map((item) => <li className={item.status === 'completed' ? 'task done' : 'task'} key={item.id}><button className="check-button" onClick={() => void handleStudyStatus(item)} aria-label={`Update ${item.title}`}>{item.status === 'completed' ? '✓' : ''}</button><span className="task-title">{item.title}</span><small>{courses.find((course) => course.id === item.course_id)?.name ?? 'General'} · {item.status.replace('_', ' ')}</small></li>)}</ul>}
           <form className="note-upload-form" onSubmit={handleNoteUpload}>
-            <label htmlFor="note-file">Upload notes</label>
-            <input id="note-file" name="note-file" type="file" accept=".txt,.md,.json,text/plain,text/markdown,application/json" />
+            <label htmlFor="note-file">Upload notes or study files</label>
+            <input id="note-file" name="note-file" type="file" accept="*/*" />
             <input value={newSemester} onChange={(event) => setNewSemester(event.target.value)} placeholder="Semester (optional)" aria-label="Note semester" />
-            <button className="primary-button" type="submit">Save note</button>
+            <button className="primary-button" type="submit">Save file</button>
           </form>
+          <p className="upload-help">Supports text, images, PDFs, PowerPoint, Word, spreadsheets, archives, and other files up to 15 MB. Binary files are preserved for download; automatic extraction is not enabled.</p>
           {notes.length > 0 && <div className="notes-list"><p className="eyebrow">Saved notes</p>{notes.slice(0, 4).map((note) => <details key={note.id}><summary>{note.title} <small>{note.semester ?? 'Unsorted'}</small></summary><pre>{note.content}</pre></details>)}</div>}
+          {attachments.length > 0 && <div className="notes-list"><p className="eyebrow">Saved files</p>{attachments.slice(0, 6).map((attachment) => <p className="saved-file" key={attachment.id}><a href={`/api/academics/attachments/${attachment.id}`} download={attachment.filename}>{attachment.filename}</a><small>{Math.ceil(attachment.size_bytes / 1024)} KB · {attachment.media_type}</small></p>)}</div>}
         </section>
       </main>
     </div>

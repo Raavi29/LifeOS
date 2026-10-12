@@ -7,6 +7,7 @@ from sqlmodel import SQLModel, create_engine
 from backend.app import database
 from backend.app.main import app
 from backend.app.persistence import backup_database, export_json, restore_database
+import base64
 
 
 @pytest.fixture
@@ -382,3 +383,21 @@ def test_academic_assessments_support_course_links_filters_and_updates(client):
     )
     assert updated.status_code == 200
     assert updated.json()["status"] == "completed"
+
+
+def test_binary_note_attachments_support_any_file_type_and_download(client):
+    payload = {
+        "filename": "lecture-slides.pptx",
+        "media_type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "content_base64": base64.b64encode(b"not-a-real-pptx-but-preserved-bytes").decode(),
+        "title": "Lecture slides",
+        "semester": "2026-27 Semester 1",
+    }
+    created = client.post("/api/academics/attachments", json=payload)
+    assert created.status_code == 201
+    attachment = created.json()
+    assert attachment["size_bytes"] == len(b"not-a-real-pptx-but-preserved-bytes")
+    downloaded = client.get(f"/api/academics/attachments/{attachment['id']}")
+    assert downloaded.status_code == 200
+    assert downloaded.content == b"not-a-real-pptx-but-preserved-bytes"
+    assert client.get("/api/academics/attachments").json()[0]["filename"] == "lecture-slides.pptx"
