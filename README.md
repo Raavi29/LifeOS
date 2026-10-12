@@ -72,7 +72,7 @@ notifications while the browser is closed.
 The academics workspace supports a persistent semester registry, semester-labelled courses,
 study topics linked to the shared task core, assignment/exam tracking linked to courses and
 optional shared tasks or deadlines, and local uploads of text, images, PDFs, presentations,
-documents, spreadsheets, archives, and other files up to 15 MB. Every uploaded note or file records a subject and topic for organization. Binary files are preserved
+documents, spreadsheets, archives, and other files up to 15 MB. Every uploaded note or file records a subject, topic, and optional course link for organization. Binary files are preserved
 in SQLite and can be downloaded with their original media type; automatic OCR, document
 parsing, transcription, and key-point extraction are not implemented yet.
 

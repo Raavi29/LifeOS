@@ -175,7 +175,8 @@ export const createStudyItem = (title: string, course_id?: number) =>
   api<StudyItem>('/academics/study-items', { method: 'POST', body: JSON.stringify({ title, course_id }) })
 export const updateStudyItem = (id: number, status: StudyItem['status']) =>
   api<StudyItem>(`/academics/study-items/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
-export const getNotes = () => api<AcademicNote[]>('/academics/notes')
+export const getNotes = (courseId?: number) =>
+  api<AcademicNote[]>(courseId ? `/academics/notes?course_id=${courseId}` : '/academics/notes')
 export const createNote = (payload: {
   title: string
   filename: string

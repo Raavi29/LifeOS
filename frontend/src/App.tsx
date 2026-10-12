@@ -41,6 +41,7 @@ function App() {
   const [newSemester, setNewSemester] = useState('')
   const [newSubject, setNewSubject] = useState('')
   const [newTopic, setNewTopic] = useState('')
+  const [notesCourse, setNotesCourse] = useState('')
   const [newSemesterName, setNewSemesterName] = useState('')
   const [courseSemester, setCourseSemester] = useState('')
   const [newAssessmentTitle, setNewAssessmentTitle] = useState('')
@@ -305,6 +306,7 @@ function App() {
             semester: newSemester.trim() || undefined,
             subject: newSubject.trim() || undefined,
             topic: newTopic.trim() || undefined,
+            course_id: notesCourse ? Number(notesCourse) : undefined,
           })
           setNotes((current) => [note, ...current])
         } else {
@@ -321,12 +323,14 @@ function App() {
             semester: newSemester.trim() || undefined,
             subject: newSubject.trim() || undefined,
             topic: newTopic.trim() || undefined,
+            course_id: notesCourse ? Number(notesCourse) : undefined,
           })
           setAttachments((current) => [attachment, ...current])
         }
         setNewSemester('')
         setNewSubject('')
         setNewTopic('')
+        setNotesCourse('')
         if (input) input.value = ''
         setNotice('File saved to your local LIFEOS database.')
       } catch (err) {
@@ -582,11 +586,15 @@ function App() {
             <input value={newSemester} onChange={(event) => setNewSemester(event.target.value)} placeholder="Semester (optional)" aria-label="Note semester" />
             <input value={newSubject} onChange={(event) => setNewSubject(event.target.value)} placeholder="Subject (required for organization)" aria-label="File subject" required />
             <input value={newTopic} onChange={(event) => setNewTopic(event.target.value)} placeholder="Topic (required for organization)" aria-label="File topic" required />
+            <select value={notesCourse} onChange={(event) => setNotesCourse(event.target.value)} aria-label="File course">
+              <option value="">No course</option>
+              {courses.map((course) => <option value={course.id} key={course.id}>{course.name}</option>)}
+            </select>
             <button className="primary-button" type="submit">Save file</button>
           </form>
           <p className="upload-help">Supports text, images, PDFs, PowerPoint, Word, spreadsheets, archives, and other files up to 15 MB. Binary files are preserved for download; automatic extraction is not enabled.</p>
-          {notes.length > 0 && <div className="notes-list"><p className="eyebrow">Saved notes</p>{notes.slice(0, 4).map((note) => <details key={note.id}><summary>{note.title} <small>{note.subject ?? 'Unsorted'} · {note.topic ?? 'Uncategorized'} · {note.semester ?? 'No semester'}</small></summary><pre>{note.content}</pre></details>)}</div>}
-          {attachments.length > 0 && <div className="notes-list"><p className="eyebrow">Saved files</p>{attachments.slice(0, 6).map((attachment) => <p className="saved-file" key={attachment.id}><a href={`/api/academics/attachments/${attachment.id}`} download={attachment.filename}>{attachment.filename}</a><small>{attachment.subject ?? 'Unsorted'} · {attachment.topic ?? 'Uncategorized'} · {Math.ceil(attachment.size_bytes / 1024)} KB</small></p>)}</div>}
+          {notes.length > 0 && <div className="notes-list"><p className="eyebrow">Saved notes</p>{notes.slice(0, 4).map((note) => <details key={note.id}><summary>{note.title} <small>{note.subject} · {note.topic} · {courses.find((course) => course.id === note.course_id)?.name ?? 'No course'} · {note.semester ?? 'No semester'}</small></summary><pre>{note.content}</pre></details>)}</div>}
+          {attachments.length > 0 && <div className="notes-list"><p className="eyebrow">Saved files</p>{attachments.slice(0, 6).map((attachment) => <p className="saved-file" key={attachment.id}><a href={`/api/academics/attachments/${attachment.id}`} download={attachment.filename}>{attachment.filename}</a><small>{attachment.subject} · {attachment.topic} · {courses.find((course) => course.id === attachment.course_id)?.name ?? 'No course'} · {Math.ceil(attachment.size_bytes / 1024)} KB</small></p>)}</div>}
         </section>
       </main>
     </div>

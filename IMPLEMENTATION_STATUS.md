@@ -54,6 +54,7 @@ helpers with overwrite protection.
 - Academic assignment and exam records with course/task/deadline links
 - Arbitrary academic file attachments up to 15 MB with typed download support
 - Subject and topic metadata required for newly uploaded academic notes/files
+- Optional course links and subject/topic filtering for academic notes
 - Academic course completion and study-topic status progression
 - Sidebar navigation for all implemented dashboard sections; unavailable workspaces remain clearly marked Planned
 
