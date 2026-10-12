@@ -69,8 +69,9 @@ Reminders currently support explicit **in-app** delivery only. They appear when 
 dashboard is open and can be dismissed; the application does not claim to deliver
 notifications while the browser is closed.
 
-The academics workspace supports a persistent semester registry, semester-labelled courses, study topics linked to the
-shared task core, and local `.txt`, `.md`, or `.json` note uploads. Notes are stored
-in SQLite and can be filtered by semester through the API. Audio recording,
-transcription, automatic key-point extraction, assignments, exams, and study
+The academics workspace supports a persistent semester registry, semester-labelled courses,
+study topics linked to the shared task core, assignment/exam tracking linked to courses and
+optional shared tasks or deadlines, and local `.txt`, `.md`, or `.json` note uploads.
+Notes and assessments are stored in SQLite and notes can be filtered by semester through
+the API. Audio recording, transcription, automatic key-point extraction, and study
 analytics are not implemented yet; the UI must not imply that they are.

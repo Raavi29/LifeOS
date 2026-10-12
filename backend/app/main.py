@@ -16,6 +16,10 @@ from .models import (
     CalendarEventCreate,
     CalendarEventUpdate,
     AcademicCourse,
+    AcademicAssessment,
+    AssessmentCreate,
+    AssessmentStatus,
+    AssessmentUpdate,
     AcademicNote,
     AcademicNoteCreate,
     AcademicSemester,
@@ -88,6 +92,71 @@ def create_semester(
 @app.get("/api/academics/semesters", response_model=list[AcademicSemester])
 def list_semesters(session: Session = Depends(get_session)) -> list[AcademicSemester]:
     return list(session.exec(select(AcademicSemester).order_by(AcademicSemester.name)).all())
+
+
+@app.post("/api/academics/assessments", response_model=AcademicAssessment, status_code=201)
+def create_assessment(
+    payload: AssessmentCreate,
+    session: Session = Depends(get_session),
+) -> AcademicAssessment:
+    if payload.course_id is not None and session.get(AcademicCourse, payload.course_id) is None:
+        raise HTTPException(status_code=400, detail="Linked course not found")
+    if payload.task_id is not None and session.get(Task, payload.task_id) is None:
+        raise HTTPException(status_code=400, detail="Linked task not found")
+    if payload.deadline_id is not None and session.get(Deadline, payload.deadline_id) is None:
+        raise HTTPException(status_code=400, detail="Linked deadline not found")
+    assessment = AcademicAssessment.model_validate(payload)
+    session.add(assessment)
+    session.commit()
+    session.refresh(assessment)
+    return assessment
+
+
+@app.get("/api/academics/assessments", response_model=list[AcademicAssessment])
+def list_assessments(
+    assessment_type: str | None = Query(default=None),
+    status: AssessmentStatus | None = Query(default=None),
+    course_id: int | None = Query(default=None),
+    session: Session = Depends(get_session),
+) -> list[AcademicAssessment]:
+    statement = select(AcademicAssessment).order_by(AcademicAssessment.due_at)
+    if assessment_type is not None:
+        statement = statement.where(AcademicAssessment.assessment_type == assessment_type)
+    if status is not None:
+        statement = statement.where(AcademicAssessment.status == status)
+    if course_id is not None:
+        statement = statement.where(AcademicAssessment.course_id == course_id)
+    return list(session.exec(statement).all())
+
+
+@app.patch("/api/academics/assessments/{assessment_id}", response_model=AcademicAssessment)
+def update_assessment(
+    assessment_id: int,
+    payload: AssessmentUpdate,
+    session: Session = Depends(get_session),
+) -> AcademicAssessment:
+    assessment = session.get(AcademicAssessment, assessment_id)
+    if assessment is None:
+        raise HTTPException(status_code=404, detail="Assessment not found")
+    changes = payload.model_dump(exclude_unset=True)
+    if changes.get("course_id", assessment.course_id) is not None and session.get(
+        AcademicCourse, changes.get("course_id", assessment.course_id)
+    ) is None:
+        raise HTTPException(status_code=400, detail="Linked course not found")
+    if changes.get("task_id", assessment.task_id) is not None and session.get(
+        Task, changes.get("task_id", assessment.task_id)
+    ) is None:
+        raise HTTPException(status_code=400, detail="Linked task not found")
+    if changes.get("deadline_id", assessment.deadline_id) is not None and session.get(
+        Deadline, changes.get("deadline_id", assessment.deadline_id)
+    ) is None:
+        raise HTTPException(status_code=400, detail="Linked deadline not found")
+    for key, value in changes.items():
+        setattr(assessment, key, value)
+    session.add(assessment)
+    session.commit()
+    session.refresh(assessment)
+    return assessment
 
 
 @app.post("/api/tasks", response_model=Task, status_code=201)

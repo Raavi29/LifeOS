@@ -96,6 +96,19 @@ export interface AcademicSemester {
   created_at: string
 }
 
+export interface AcademicAssessment {
+  id: number
+  title: string
+  assessment_type: 'assignment' | 'exam'
+  due_at: string
+  status: 'planned' | 'in_progress' | 'completed'
+  course_id: number | null
+  description: string | null
+  task_id: number | null
+  deadline_id: number | null
+  created_at: string
+}
+
 const api = async <T>(path: string, options?: RequestInit): Promise<T> => {
   const response = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json', ...options?.headers },
@@ -158,6 +171,15 @@ export const createNote = (payload: {
 export const getSemesters = () => api<AcademicSemester[]>('/academics/semesters')
 export const createSemester = (name: string) =>
   api<AcademicSemester>('/academics/semesters', { method: 'POST', body: JSON.stringify({ name }) })
+export const getAssessments = () => api<AcademicAssessment[]>('/academics/assessments')
+export const createAssessment = (payload: {
+  title: string
+  assessment_type: AcademicAssessment['assessment_type']
+  due_at: string
+  course_id?: number
+}) => api<AcademicAssessment>('/academics/assessments', { method: 'POST', body: JSON.stringify(payload) })
+export const updateAssessment = (id: number, status: AcademicAssessment['status']) =>
+  api<AcademicAssessment>(`/academics/assessments/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
 export const createEvent = (payload: {
   title: string
   start_at: string

@@ -102,6 +102,24 @@ def init_db() -> None:
             connection.execute(
                 text(
                     """
+                    CREATE TABLE IF NOT EXISTS academic_assessment (
+                        id INTEGER PRIMARY KEY,
+                        title VARCHAR NOT NULL,
+                        assessment_type VARCHAR NOT NULL,
+                        due_at DATETIME NOT NULL,
+                        status VARCHAR NOT NULL DEFAULT 'planned',
+                        course_id INTEGER,
+                        description VARCHAR,
+                        task_id INTEGER,
+                        deadline_id INTEGER,
+                        created_at DATETIME NOT NULL
+                    )
+                    """
+                )
+            )
+            connection.execute(
+                text(
+                    """
                     UPDATE schema_version
                     SET version = :version, updated_at = CURRENT_TIMESTAMP
                     WHERE id = 1
