@@ -32,7 +32,7 @@ npm run lint
 
 The API accepts date/time values as ISO 8601 strings. Instants should include a UTC offset, for example `2026-10-13T12:30:00Z`. The local SQLite database is created at `data\lifeos.db` and is excluded from Git.
 
-The persistence layer records schema version 10 and includes integrity-checked backup,
+The persistence layer records schema version 15 and includes integrity-checked backup,
 portable JSON export, and atomic restore helpers. Restore requires a new destination
 path; it will not overwrite an existing database implicitly. The live SQLite file must
 not be synchronized directly between devices.

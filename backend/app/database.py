@@ -54,18 +54,22 @@ def init_db() -> None:
                 connection.execute(text("ALTER TABLE task ADD COLUMN recurrence_rule VARCHAR"))
             if not any(column[1] == "recurrence_parent_id" for column in columns):
                 connection.execute(text("ALTER TABLE task ADD COLUMN recurrence_parent_id INTEGER"))
-            connection.execute(
-                text("ALTER TABLE academicnote ADD COLUMN subject VARCHAR(120)")
-            )
-            connection.execute(
-                text("ALTER TABLE academicnote ADD COLUMN topic VARCHAR(200)")
-            )
-            connection.execute(
-                text("ALTER TABLE academicattachment ADD COLUMN subject VARCHAR(120)")
-            )
-            connection.execute(
-                text("ALTER TABLE academicattachment ADD COLUMN topic VARCHAR(200)")
-            )
+            for table_name, column_name, column_type in (
+                ("academicnote", "subject", "VARCHAR(120)"),
+                ("academicnote", "topic", "VARCHAR(200)"),
+                ("academicattachment", "subject", "VARCHAR(120)"),
+                ("academicattachment", "topic", "VARCHAR(200)"),
+            ):
+                table_columns = connection.execute(
+                    text(f"PRAGMA table_info({table_name})")
+                ).fetchall()
+                if not any(column[1] == column_name for column in table_columns):
+                    connection.execute(
+                        text(
+                            f"ALTER TABLE {table_name} "
+                            f"ADD COLUMN {column_name} {column_type}"
+                        )
+                    )
             connection.execute(
                 text(
                     """
