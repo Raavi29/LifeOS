@@ -405,3 +405,20 @@ def test_binary_note_attachments_support_any_file_type_and_download(client):
     assert downloaded.status_code == 200
     assert downloaded.content == b"not-a-real-pptx-but-preserved-bytes"
     assert client.get("/api/academics/attachments").json()[0]["filename"] == "lecture-slides.pptx"
+
+
+def test_notes_support_course_subject_and_topic_filters(client):
+    course = client.post("/api/academics/courses", json={"name": "Operating Systems"}).json()
+    created = client.post(
+        "/api/academics/notes",
+        json={
+            "title": "Processes",
+            "filename": "processes.md",
+            "content": "# Processes",
+            "course_id": course["id"],
+            "subject": "Operating Systems",
+            "topic": "Processes",
+        },
+    )
+    assert created.status_code == 201
+    assert client.get(f"/api/academics/notes?course_id={course['id']}&subject=Operating%20Systems&topic=Processes").json()[0]["id"] == created.json()["id"]

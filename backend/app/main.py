@@ -649,6 +649,8 @@ def create_academic_note(
 def list_academic_notes(
     semester: str | None = Query(default=None, max_length=100),
     course_id: int | None = Query(default=None),
+    subject: str | None = Query(default=None, max_length=120),
+    topic: str | None = Query(default=None, max_length=200),
     session: Session = Depends(get_session),
 ) -> list[AcademicNote]:
     statement = select(AcademicNote).order_by(AcademicNote.created_at.desc())
@@ -656,4 +658,8 @@ def list_academic_notes(
         statement = statement.where(AcademicNote.semester == semester)
     if course_id is not None:
         statement = statement.where(AcademicNote.course_id == course_id)
+    if subject is not None:
+        statement = statement.where(AcademicNote.subject == subject)
+    if topic is not None:
+        statement = statement.where(AcademicNote.topic == topic)
     return list(session.exec(statement).all())
