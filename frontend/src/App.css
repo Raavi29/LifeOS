@@ -58,6 +58,8 @@ h2 { margin: 0; font-size: 22px; letter-spacing: -.03em; }
 .saved-file small { color: var(--muted); }
 .agent-skills { margin-top: 18px; }
 .agent-skills textarea { min-width: 0; border: 1px solid var(--line); border-radius: 7px; padding: 8px; resize: vertical; }
+.agent-run-form { margin-top: 10px; }
+.agent-run pre { max-height: 220px; overflow: auto; white-space: pre-wrap; }
 .notes-list { margin-top: 18px; }
 .notes-list details { border-top: 1px solid #edf2ee; padding: 10px 0; font-size: 13px; }
 .notes-list summary { cursor: pointer; }

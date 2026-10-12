@@ -450,3 +450,22 @@ def test_agent_skills_are_stored_inactive_and_can_be_activated(client):
     activated = client.patch(f"/api/agent-skills/{skill['id']}", json={"active": True})
     assert activated.status_code == 200
     assert activated.json()["active"] is True
+
+
+def test_agent_run_requires_activation_and_returns_review_prompt_package(client):
+    skill = client.post(
+        "/api/agent-skills",
+        json={
+            "name": "Teaching assistant",
+            "description": "Explains course topics.",
+            "instructions": "Use clear examples and cite supplied notes.",
+            "scope": "academics",
+        },
+    ).json()
+    blocked = client.post("/api/agent-runs", json={"skill_id": skill["id"], "input_text": "Explain recursion."})
+    assert blocked.status_code == 409
+    client.patch(f"/api/agent-skills/{skill['id']}", json={"active": True})
+    created = client.post("/api/agent-runs", json={"skill_id": skill["id"], "input_text": "Explain recursion."})
+    assert created.status_code == 201
+    assert created.json()["status"] == "review_required"
+    assert "Explain recursion." in created.json()["prompt_package"]

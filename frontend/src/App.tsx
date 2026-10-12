@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { archiveTask, createAssessment, createAttachment, createAgentSkill, createCourse, createDeadline, createEvent, createNote, createProject, createReminder, createSemester, createStudyItem, createTask, deleteEvent, dismissReminder, getAssessments, getAttachments, getAgentSkills, getCourses, getDeadlines, getEvents, getNotes, getProjects, getReminders, getSemesters, getStudyItems, getTasks, updateAssessment, updateAgentSkill, updateDeadline, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
-import type { AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentSkill, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task } from './api'
+import { archiveTask, createAssessment, createAttachment, createAgentRun, createAgentSkill, createCourse, createDeadline, createEvent, createNote, createProject, createReminder, createSemester, createStudyItem, createTask, deleteEvent, dismissReminder, getAssessments, getAttachments, getAgentSkills, getCourses, getDeadlines, getEvents, getNotes, getProjects, getReminders, getSemesters, getStudyItems, getTasks, updateAssessment, updateAgentSkill, updateDeadline, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
+import type { AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentRun, AgentSkill, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task } from './api'
 import './App.css'
 
 type TaskFilter = 'all' | 'todo' | 'in_progress' | 'done'
@@ -22,6 +22,7 @@ function App() {
   const [assessments, setAssessments] = useState<AcademicAssessment[]>([])
   const [attachments, setAttachments] = useState<AcademicAttachment[]>([])
   const [agentSkills, setAgentSkills] = useState<AgentSkill[]>([])
+  const [agentRuns, setAgentRuns] = useState<AgentRun[]>([])
   const [filter, setFilter] = useState<TaskFilter>('all')
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskPriority, setNewTaskPriority] = useState('2')
@@ -52,6 +53,8 @@ function App() {
   const [newSkillName, setNewSkillName] = useState('')
   const [newSkillDescription, setNewSkillDescription] = useState('')
   const [newSkillInstructions, setNewSkillInstructions] = useState('')
+  const [selectedSkill, setSelectedSkill] = useState('')
+  const [agentInput, setAgentInput] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingTitle, setEditingTitle] = useState('')
   const [editingPriority, setEditingPriority] = useState('2')
@@ -417,6 +420,19 @@ function App() {
     }
   }
 
+  const handleAgentRun = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!selectedSkill || !agentInput.trim()) return
+    try {
+      const run = await createAgentRun(Number(selectedSkill), agentInput.trim())
+      setAgentRuns((current) => [run, ...current])
+      setAgentInput('')
+      setNotice('Review-required prompt package prepared. No model was called.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to prepare agent request.')
+    }
+  }
+
   const handleStudyStatus = async (item: StudyItem) => {
     const nextStatus = item.status === 'completed' ? 'planned' : item.status === 'planned' ? 'in_progress' : 'completed'
     try {
@@ -640,6 +656,15 @@ function App() {
               <button className="filter active" type="submit" disabled={!newSkillName.trim() || !newSkillDescription.trim() || !newSkillInstructions.trim()}>Save skill</button>
             </form>
             {agentSkills.map((skill) => <p className="saved-file" key={skill.id}><span><strong>{skill.name}</strong><small>{skill.description} · manual · review required</small></span><button className="filter" onClick={() => void handleSkillStatus(skill)}>{skill.active ? 'Deactivate' : 'Activate'}</button></p>)}
+            {agentSkills.some((skill) => skill.active) && <form className="task-form agent-run-form" onSubmit={handleAgentRun}>
+              <select value={selectedSkill} onChange={(event) => setSelectedSkill(event.target.value)} aria-label="Active agent skill">
+                <option value="">Choose an active skill</option>
+                {agentSkills.filter((skill) => skill.active).map((skill) => <option value={skill.id} key={skill.id}>{skill.name}</option>)}
+              </select>
+              <textarea value={agentInput} onChange={(event) => setAgentInput(event.target.value)} placeholder="Describe what you want the selected skill to help with…" aria-label="Agent request" rows={3} />
+              <button className="primary-button" type="submit" disabled={!selectedSkill || !agentInput.trim()}>Prepare prompt package</button>
+            </form>}
+            {agentRuns.slice(0, 2).map((run) => <details className="agent-run" key={run.id}><summary>Review-required request · {formatDate(run.created_at)}</summary><pre>{run.prompt_package}</pre></details>)}
           </div>
         </section>
       </main>

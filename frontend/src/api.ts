@@ -136,6 +136,15 @@ export interface AgentSkill {
   updated_at: string
 }
 
+export interface AgentRun {
+  id: number
+  skill_id: number
+  input_text: string
+  prompt_package: string
+  status: string
+  created_at: string
+}
+
 const api = async <T>(path: string, options?: RequestInit): Promise<T> => {
   const response = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json', ...options?.headers },
@@ -226,6 +235,8 @@ export const createAgentSkill = (payload: { name: string; description: string; i
   api<AgentSkill>('/agent-skills', { method: 'POST', body: JSON.stringify(payload) })
 export const updateAgentSkill = (id: number, active: boolean) =>
   api<AgentSkill>(`/agent-skills/${id}`, { method: 'PATCH', body: JSON.stringify({ active }) })
+export const createAgentRun = (skill_id: number, input_text: string) =>
+  api<AgentRun>('/agent-runs', { method: 'POST', body: JSON.stringify({ skill_id, input_text }) })
 export const createEvent = (payload: {
   title: string
   start_at: string
