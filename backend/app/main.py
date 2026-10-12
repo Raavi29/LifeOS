@@ -37,6 +37,10 @@ from .models import (
     OpportunityCreate,
     OpportunityStatus,
     OpportunityUpdate,
+    ResearchCreate,
+    ResearchRecord,
+    ResearchStatus,
+    ResearchUpdate,
     AcademicNote,
     AcademicNoteCreate,
     AcademicSemester,
@@ -297,6 +301,47 @@ def update_opportunity(
     session.commit()
     session.refresh(opportunity)
     return opportunity
+
+
+@app.post("/api/research", response_model=ResearchRecord, status_code=201)
+def create_research(
+    payload: ResearchCreate,
+    session: Session = Depends(get_session),
+) -> ResearchRecord:
+    research = ResearchRecord.model_validate(payload)
+    session.add(research)
+    session.commit()
+    session.refresh(research)
+    return research
+
+
+@app.get("/api/research", response_model=list[ResearchRecord])
+def list_research(
+    status: ResearchStatus | None = Query(default=None),
+    session: Session = Depends(get_session),
+) -> list[ResearchRecord]:
+    statement = select(ResearchRecord).order_by(ResearchRecord.target_date, ResearchRecord.created_at.desc())
+    if status is not None:
+        statement = statement.where(ResearchRecord.status == status)
+    return list(session.exec(statement).all())
+
+
+@app.patch("/api/research/{research_id}", response_model=ResearchRecord)
+def update_research(
+    research_id: int,
+    payload: ResearchUpdate,
+    session: Session = Depends(get_session),
+) -> ResearchRecord:
+    research = session.get(ResearchRecord, research_id)
+    if research is None:
+        raise HTTPException(status_code=404, detail="Research record not found")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(research, key, value)
+    research.updated_at = utc_now()
+    session.add(research)
+    session.commit()
+    session.refresh(research)
+    return research
 
 
 @app.post("/api/academics/assessments", response_model=AcademicAssessment, status_code=201)

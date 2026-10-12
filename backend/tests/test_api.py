@@ -489,3 +489,21 @@ def test_opportunities_support_intake_filters_and_application_status(client):
     updated = client.patch(f"/api/opportunities/{opportunity['id']}", json={"status": "applied"})
     assert updated.status_code == 200
     assert updated.json()["status"] == "applied"
+
+
+def test_research_records_support_status_and_next_action(client):
+    created = client.post(
+        "/api/research",
+        json={
+            "title": "Low-cost speech transcription",
+            "area": "Bilingual education",
+            "target_date": "2026-12-01T12:00:00Z",
+            "next_action": "Review three baseline papers",
+        },
+    )
+    assert created.status_code == 201
+    record = created.json()
+    assert client.get("/api/research?status=idea").json()[0]["id"] == record["id"]
+    updated = client.patch(f"/api/research/{record['id']}", json={"status": "active"})
+    assert updated.status_code == 200
+    assert updated.json()["status"] == "active"
