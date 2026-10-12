@@ -180,6 +180,43 @@ def test_schema_version_is_initialized(client):
     assert version == database.CURRENT_SCHEMA_VERSION
 
 
+def test_schema_migration_is_idempotent_when_organization_columns_exist(tmp_path, monkeypatch):
+    test_engine = create_engine(
+        f"sqlite:///{tmp_path / 'migration.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    SQLModel.metadata.create_all(test_engine)
+    monkeypatch.setattr(database, "engine", test_engine)
+    with test_engine.begin() as connection:
+        connection.execute(
+            database.text(
+                """
+                CREATE TABLE schema_version (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    version INTEGER NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+        )
+        connection.execute(
+            database.text(
+                """
+                INSERT INTO schema_version (id, version, updated_at)
+                VALUES (1, 10, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+
+    database.init_db()
+
+    with test_engine.connect() as connection:
+        version = connection.execute(
+            database.text("SELECT version FROM schema_version WHERE id = 1")
+        ).scalar_one()
+    assert version == database.CURRENT_SCHEMA_VERSION
+
+
 def test_projects_and_calendar_events_share_core_links(client):
     project = client.post(
         "/api/projects",
