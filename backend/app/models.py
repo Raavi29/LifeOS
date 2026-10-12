@@ -561,3 +561,44 @@ class ResearchUpdate(SQLModel):
     notes: str | None = Field(default=None, max_length=5000)
 
     _validate_target = field_validator("target_date")(require_utc)
+
+
+class ExamPrepStatus(StrEnum):
+    PLANNED = "planned"
+    ACTIVE = "active"
+    PAUSED = "paused"
+    COMPLETED = "completed"
+
+
+class ExamPreparation(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    exam_name: str = Field(max_length=200)
+    subject: str = Field(max_length=160)
+    status: ExamPrepStatus = Field(default=ExamPrepStatus.PLANNED)
+    target_date: datetime | None = None
+    next_action: str | None = Field(default=None, max_length=500)
+    syllabus_notes: str | None = Field(default=None, max_length=5000)
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
+class ExamPreparationCreate(SQLModel):
+    exam_name: str = Field(min_length=1, max_length=200)
+    subject: str = Field(min_length=1, max_length=160)
+    status: ExamPrepStatus = ExamPrepStatus.PLANNED
+    target_date: datetime | None = None
+    next_action: str | None = Field(default=None, max_length=500)
+    syllabus_notes: str | None = Field(default=None, max_length=5000)
+
+    _validate_target = field_validator("target_date")(require_utc)
+
+
+class ExamPreparationUpdate(SQLModel):
+    exam_name: str | None = Field(default=None, min_length=1, max_length=200)
+    subject: str | None = Field(default=None, min_length=1, max_length=160)
+    status: ExamPrepStatus | None = None
+    target_date: datetime | None = None
+    next_action: str | None = Field(default=None, max_length=500)
+    syllabus_notes: str | None = Field(default=None, max_length=5000)
+
+    _validate_target = field_validator("target_date")(require_utc)

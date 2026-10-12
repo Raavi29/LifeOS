@@ -172,6 +172,18 @@ export interface ResearchRecord {
   updated_at: string
 }
 
+export interface ExamPreparation {
+  id: number
+  exam_name: string
+  subject: string
+  status: 'planned' | 'active' | 'paused' | 'completed'
+  target_date: string | null
+  next_action: string | null
+  syllabus_notes: string | null
+  created_at: string
+  updated_at: string
+}
+
 const api = async <T>(path: string, options?: RequestInit): Promise<T> => {
   const response = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json', ...options?.headers },
@@ -281,6 +293,11 @@ export const createResearch = (payload: { title: string; area: string; target_da
   api<ResearchRecord>('/research', { method: 'POST', body: JSON.stringify(payload) })
 export const updateResearch = (id: number, status: ResearchRecord['status']) =>
   api<ResearchRecord>(`/research/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
+export const getExamPreparation = () => api<ExamPreparation[]>('/exam-preparation')
+export const createExamPreparation = (payload: { exam_name: string; subject: string; target_date?: string; next_action?: string }) =>
+  api<ExamPreparation>('/exam-preparation', { method: 'POST', body: JSON.stringify(payload) })
+export const updateExamPreparation = (id: number, status: ExamPreparation['status']) =>
+  api<ExamPreparation>(`/exam-preparation/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
 export const createEvent = (payload: {
   title: string
   start_at: string

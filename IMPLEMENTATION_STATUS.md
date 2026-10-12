@@ -76,6 +76,8 @@ helpers with overwrite protection.
   notes, and application status progression.
 - Initial Research & Projects workspace supports research records, areas, target dates,
   next actions, notes, source links, and lifecycle status.
+- Initial Competitive Exam Preparation workspace supports exam plans by subject, target
+  date, next action, and lifecycle status.
 - No reliable closed-browser notification mechanism.
 - No first user-facing Git checkpoint has been created for the current uncommitted work.
 
