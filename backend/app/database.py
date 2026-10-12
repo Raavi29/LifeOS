@@ -7,7 +7,7 @@ from sqlmodel import Session, SQLModel, create_engine, text
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATABASE_PATH = PROJECT_ROOT / "data" / "lifeos.db"
 DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-CURRENT_SCHEMA_VERSION = 16
+CURRENT_SCHEMA_VERSION = 17
 
 engine = create_engine(
     f"sqlite:///{DATABASE_PATH}",
@@ -42,7 +42,7 @@ def init_db() -> None:
                 ),
                 {"version": CURRENT_SCHEMA_VERSION},
             )
-        elif existing_version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15):
+        elif existing_version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16):
             # Version 2 adds shared tables; version 3 adds archiving; version 4
             # adds deterministic recurring-task metadata.
             columns = connection.execute(text("PRAGMA table_info(task)")).fetchall()
@@ -250,6 +250,34 @@ def init_db() -> None:
                         end_date DATETIME,
                         notes VARCHAR(5000),
                         source_url VARCHAR(1000),
+                        created_at DATETIME NOT NULL,
+                        updated_at DATETIME NOT NULL
+                    )
+                    """
+                )
+            )
+            connection.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS writingvoicesample (
+                        id INTEGER PRIMARY KEY,
+                        title VARCHAR(200) NOT NULL,
+                        content VARCHAR(20000) NOT NULL,
+                        created_at DATETIME NOT NULL
+                    )
+                    """
+                )
+            )
+            connection.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS linkedindraft (
+                        id INTEGER PRIMARY KEY,
+                        title VARCHAR(200) NOT NULL,
+                        body VARCHAR(10000) NOT NULL,
+                        event_context VARCHAR(5000),
+                        media_references VARCHAR(2000),
+                        status VARCHAR(30) NOT NULL DEFAULT 'draft',
                         created_at DATETIME NOT NULL,
                         updated_at DATETIME NOT NULL
                     )

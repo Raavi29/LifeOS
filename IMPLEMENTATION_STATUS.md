@@ -8,7 +8,7 @@ Last reviewed: 2026-10-13
 
 The repository has a React/Vite frontend, a FastAPI/SQLModel backend, a local SQLite
 path, a connected task/deadline dashboard, reproducible backend dependencies, and
-focused backend API tests. The persistence layer now records schema version 16 and
+focused backend API tests. The persistence layer now records schema version 17 and
 provides integrity-checked SQLite backup, portable JSON export, and atomic restore
 helpers with overwrite protection.
 
@@ -59,10 +59,11 @@ helpers with overwrite protection.
 - Sidebar navigation for all implemented dashboard sections; unavailable workspaces remain clearly marked Planned
 - Initial Clubs & Extracurriculars workspace with organization, category, role, dates,
   notes, source link, and lifecycle status
+- Review-first Writing & LinkedIn workspace with local voice samples and draft posts
 
 ## Known limitations
 
-- Schema transitions through version 16 are implemented; future schema changes require a
+- Schema transitions through version 17 are implemented; future schema changes require a
   named migration step and compatibility test.
 - Backup/export/restore helpers and a documented user-facing PowerShell CLI exist.
 - No background/closed-browser notification delivery or full domain workspaces.

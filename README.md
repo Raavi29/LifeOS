@@ -103,3 +103,7 @@ planned/active/paused/completed status.
 Clubs & Extracurriculars tracks activities by organization, category, role, dates,
 notes, source link, and planned/active/paused/completed status. It is a local tracker;
 it does not automatically submit applications or publish activity updates.
+
+The Writing & LinkedIn workspace stores voice samples and review-first LinkedIn drafts.
+Drafts can include event context and references to uploaded media, but no external
+LinkedIn connection, automatic posting, or model-generated writing is enabled.
