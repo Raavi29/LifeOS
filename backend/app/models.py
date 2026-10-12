@@ -1,0 +1,277 @@
+from datetime import datetime, timezone
+from enum import StrEnum
+
+from pydantic import field_validator
+from sqlmodel import Field, SQLModel
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def require_utc(value: datetime | None) -> datetime | None:
+    if value is not None and value.tzinfo is None:
+        raise ValueError("Date/time values must include a UTC offset, such as Z")
+    return value.astimezone(timezone.utc) if value is not None else None
+
+
+class TaskStatus(StrEnum):
+    TODO = "todo"
+    IN_PROGRESS = "in_progress"
+    DONE = "done"
+
+
+class DeadlineStatus(StrEnum):
+    OPEN = "open"
+    COMPLETED = "completed"
+
+
+class ProjectStatus(StrEnum):
+    ACTIVE = "active"
+    PAUSED = "paused"
+    COMPLETED = "completed"
+
+
+class ReminderStatus(StrEnum):
+    PENDING = "pending"
+    DISMISSED = "dismissed"
+
+
+class ReminderDelivery(StrEnum):
+    IN_APP = "in_app"
+
+
+class CourseStatus(StrEnum):
+    ACTIVE = "active"
+    COMPLETED = "completed"
+
+
+class StudyItemStatus(StrEnum):
+    PLANNED = "planned"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+
+
+class Task(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str
+    description: str | None = None
+    status: TaskStatus = Field(default=TaskStatus.TODO)
+    archived: bool = Field(default=False)
+    recurrence_rule: str | None = Field(default=None, max_length=20)
+    recurrence_parent_id: int | None = Field(default=None, foreign_key="task.id")
+    priority: int = Field(default=2, ge=1, le=3)
+    due_at: datetime | None = None
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
+class Deadline(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str
+    due_at: datetime
+    status: DeadlineStatus = Field(default=DeadlineStatus.OPEN)
+    source: str
+    description: str | None = None
+    task_id: int | None = Field(default=None, foreign_key="task.id")
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class Project(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    description: str | None = None
+    status: ProjectStatus = Field(default=ProjectStatus.ACTIVE)
+    target_date: datetime | None = None
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
+class CalendarEvent(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str
+    start_at: datetime
+    end_at: datetime
+    event_type: str = Field(default="flexible", max_length=50)
+    location: str | None = Field(default=None, max_length=200)
+    task_id: int | None = Field(default=None, foreign_key="task.id")
+    project_id: int | None = Field(default=None, foreign_key="project.id")
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class Reminder(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str
+    remind_at: datetime
+    status: ReminderStatus = Field(default=ReminderStatus.PENDING)
+    delivery: ReminderDelivery = Field(default=ReminderDelivery.IN_APP)
+    task_id: int | None = Field(default=None, foreign_key="task.id")
+    deadline_id: int | None = Field(default=None, foreign_key="deadline.id")
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class AcademicCourse(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    code: str | None = None
+    semester: str | None = None
+    status: CourseStatus = Field(default=CourseStatus.ACTIVE)
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class StudyItem(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str
+    item_type: str = Field(default="topic", max_length=50)
+    status: StudyItemStatus = Field(default=StudyItemStatus.PLANNED)
+    course_id: int | None = Field(default=None, foreign_key="academiccourse.id")
+    task_id: int | None = Field(default=None, foreign_key="task.id")
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class TaskCreate(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    priority: int = Field(default=2, ge=1, le=3)
+    due_at: datetime | None = None
+    recurrence_rule: str | None = Field(default=None, max_length=20)
+
+    _validate_due_at = field_validator("due_at")(require_utc)
+
+    @field_validator("recurrence_rule")
+    @classmethod
+    def validate_recurrence_rule(cls, value: str | None) -> str | None:
+        if value is not None and value not in {"daily", "weekly"}:
+            raise ValueError("recurrence_rule must be daily or weekly")
+        return value
+
+
+class TaskUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    priority: int | None = Field(default=None, ge=1, le=3)
+    due_at: datetime | None = None
+    status: TaskStatus | None = None
+    archived: bool | None = None
+    recurrence_rule: str | None = Field(default=None, max_length=20)
+
+    _validate_due_at = field_validator("due_at")(require_utc)
+
+    @field_validator("recurrence_rule")
+    @classmethod
+    def validate_recurrence_rule(cls, value: str | None) -> str | None:
+        if value is not None and value not in {"daily", "weekly"}:
+            raise ValueError("recurrence_rule must be daily or weekly")
+        return value
+
+
+class DeadlineCreate(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    due_at: datetime
+    status: DeadlineStatus = DeadlineStatus.OPEN
+    source: str = Field(min_length=1, max_length=100)
+    description: str | None = Field(default=None, max_length=2000)
+    task_id: int | None = None
+
+    _validate_due_at = field_validator("due_at")(require_utc)
+
+
+class DeadlineUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    due_at: datetime | None = None
+    status: DeadlineStatus | None = None
+    source: str | None = Field(default=None, min_length=1, max_length=100)
+    description: str | None = Field(default=None, max_length=2000)
+    task_id: int | None = None
+
+    _validate_due_at = field_validator("due_at")(require_utc)
+
+
+class ProjectCreate(SQLModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    status: ProjectStatus = ProjectStatus.ACTIVE
+    target_date: datetime | None = None
+
+    _validate_target_date = field_validator("target_date")(require_utc)
+
+
+class ProjectUpdate(SQLModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    status: ProjectStatus | None = None
+    target_date: datetime | None = None
+
+    _validate_target_date = field_validator("target_date")(require_utc)
+
+
+class CalendarEventCreate(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    start_at: datetime
+    end_at: datetime
+    event_type: str = Field(default="flexible", min_length=1, max_length=50)
+    location: str | None = Field(default=None, max_length=200)
+    task_id: int | None = None
+    project_id: int | None = None
+
+    _validate_start_at = field_validator("start_at")(require_utc)
+    _validate_end_at = field_validator("end_at")(require_utc)
+
+    @field_validator("end_at")
+    @classmethod
+    def end_after_start(cls, value: datetime, info):
+        start = info.data.get("start_at")
+        if start is not None and value <= start:
+            raise ValueError("end_at must be after start_at")
+        return value
+
+
+class CalendarEventUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    start_at: datetime | None = None
+    end_at: datetime | None = None
+    event_type: str | None = Field(default=None, min_length=1, max_length=50)
+    location: str | None = Field(default=None, max_length=200)
+    task_id: int | None = None
+    project_id: int | None = None
+
+    _validate_start_at = field_validator("start_at")(require_utc)
+    _validate_end_at = field_validator("end_at")(require_utc)
+
+
+class ReminderCreate(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    remind_at: datetime
+    delivery: ReminderDelivery = ReminderDelivery.IN_APP
+    task_id: int | None = None
+    deadline_id: int | None = None
+
+    _validate_remind_at = field_validator("remind_at")(require_utc)
+
+
+class CourseCreate(SQLModel):
+    name: str = Field(min_length=1, max_length=200)
+    code: str | None = Field(default=None, max_length=50)
+    semester: str | None = Field(default=None, max_length=50)
+
+
+class CourseUpdate(SQLModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    code: str | None = Field(default=None, max_length=50)
+    semester: str | None = Field(default=None, max_length=50)
+    status: CourseStatus | None = None
+
+
+class StudyItemCreate(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    item_type: str = Field(default="topic", min_length=1, max_length=50)
+    course_id: int | None = None
+    task_id: int | None = None
+
+
+class StudyItemUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    item_type: str | None = Field(default=None, min_length=1, max_length=50)
+    status: StudyItemStatus | None = None
+    course_id: int | None = None
+    task_id: int | None = None

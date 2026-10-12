@@ -1,121 +1,444 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
+import { archiveTask, createCourse, createDeadline, createEvent, createProject, createReminder, createStudyItem, createTask, deleteEvent, dismissReminder, getCourses, getDeadlines, getEvents, getProjects, getReminders, getStudyItems, getTasks, updateDeadline, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
+import type { AcademicCourse, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task } from './api'
 import './App.css'
 
+type TaskFilter = 'all' | 'todo' | 'in_progress' | 'done'
+
+const formatDate = (value: string) =>
+  new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(value))
+
 function App() {
-  const [count, setCount] = useState(0)
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [deadlines, setDeadlines] = useState<Deadline[]>([])
+  const [projects, setProjects] = useState<Project[]>([])
+  const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [reminders, setReminders] = useState<Reminder[]>([])
+  const [courses, setCourses] = useState<AcademicCourse[]>([])
+  const [studyItems, setStudyItems] = useState<StudyItem[]>([])
+  const [filter, setFilter] = useState<TaskFilter>('all')
+  const [newTaskTitle, setNewTaskTitle] = useState('')
+  const [newTaskPriority, setNewTaskPriority] = useState('2')
+  const [newTaskDueAt, setNewTaskDueAt] = useState('')
+  const [taskSearch, setTaskSearch] = useState('')
+  const [newProjectName, setNewProjectName] = useState('')
+  const [newProjectTarget, setNewProjectTarget] = useState('')
+  const [newEventTitle, setNewEventTitle] = useState('')
+  const [newEventProject, setNewEventProject] = useState('')
+  const [newDeadlineTitle, setNewDeadlineTitle] = useState('')
+  const [newDeadlineSource, setNewDeadlineSource] = useState('')
+  const [newDeadlineAt, setNewDeadlineAt] = useState('')
+  const [newReminderTitle, setNewReminderTitle] = useState('')
+  const [newReminderAt, setNewReminderAt] = useState('')
+  const [newCourseName, setNewCourseName] = useState('')
+  const [newStudyItem, setNewStudyItem] = useState('')
+  const [studyCourse, setStudyCourse] = useState('')
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editingTitle, setEditingTitle] = useState('')
+  const [editingPriority, setEditingPriority] = useState('2')
+  const [editingDueAt, setEditingDueAt] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [currentTime] = useState(() => Date.now())
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const loadData = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData] = await Promise.all([
+        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(),
+      ])
+      setTasks(taskData)
+      setDeadlines(deadlineData)
+      setProjects(projectData)
+      setEvents(eventData)
+      setReminders(reminderData)
+      setCourses(courseData)
+      setStudyItems(studyData)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load LIFEOS data.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadData()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  const visibleTasks = useMemo(
+    () => (filter === 'all' ? tasks : tasks.filter((task) => task.status === filter))
+      .filter((task) => task.title.toLowerCase().includes(taskSearch.toLowerCase())),
+    [filter, taskSearch, tasks],
+  )
+  const now = currentTime
+  const openTasks = tasks.filter((task) => task.status !== 'done').length
+  const overdueDeadlines = deadlines.filter(
+    (deadline) => deadline.status === 'open' && new Date(deadline.due_at).getTime() < now,
+  )
+  const upcomingDeadlines = deadlines.filter(
+    (deadline) => deadline.status === 'open' && new Date(deadline.due_at).getTime() >= now,
+  )
+  const activeProjects = projects.filter((project) => project.status === 'active')
+  const upcomingEvents = events.filter((event) => new Date(event.end_at).getTime() >= now).slice(0, 4)
+
+  const handleCreateTask = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!newTaskTitle.trim()) return
+    setSaving(true)
+    setError(null)
+    try {
+      const task = await createTask({
+        title: newTaskTitle.trim(),
+        priority: Number(newTaskPriority),
+        due_at: newTaskDueAt ? new Date(newTaskDueAt).toISOString() : undefined,
+      })
+      setTasks((current) => [task, ...current])
+      setNewTaskTitle('')
+      setNewTaskPriority('2')
+      setNewTaskDueAt('')
+      setNotice('Task added to your workspace.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create task.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleStatus = async (task: Task) => {
+    try {
+      const updated = await updateTask(task.id, { status: task.status === 'done' ? 'todo' : 'done' })
+      setTasks((current) => current.map((item) => item.id === updated.id ? updated : item))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update task.')
+    }
+  }
+
+  const handleArchive = async (task: Task) => {
+      try {
+        await archiveTask(task.id)
+        setTasks((current) => current.filter((item) => item.id !== task.id))
+        setNotice('Task archived safely.')
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to archive task.')
+      }
+  }
+
+  const handleCreateProject = async (event: FormEvent) => {
+      event.preventDefault()
+      if (!newProjectName.trim()) return
+      try {
+        const project = await createProject({
+          name: newProjectName.trim(),
+          target_date: newProjectTarget ? new Date(newProjectTarget).toISOString() : undefined,
+        })
+        setProjects((current) => [project, ...current])
+        setNewProjectName('')
+        setNewProjectTarget('')
+        setNotice('Project added.')
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to create project.')
+      }
+    }
+
+  const handleProjectStatus = async (project: Project) => {
+      try {
+        const updated = await updateProject(project.id, { status: project.status === 'completed' ? 'active' : 'completed' })
+        setProjects((current) => current.map((item) => item.id === updated.id ? updated : item))
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to update project.')
+      }
+    }
+
+  const handleCreateEvent = async (event: FormEvent) => {
+      event.preventDefault()
+      if (!newEventTitle.trim()) return
+      const start = new Date()
+      const end = new Date(start.getTime() + 60 * 60 * 1000)
+      try {
+        const calendarEvent = await createEvent({
+          title: newEventTitle.trim(),
+          start_at: start.toISOString(),
+          end_at: end.toISOString(),
+          event_type: 'focus',
+          project_id: newEventProject ? Number(newEventProject) : undefined,
+        })
+        setEvents((current) => [...current, calendarEvent].sort((a, b) => a.start_at.localeCompare(b.start_at)))
+        setNewEventTitle('')
+        setNewEventProject('')
+        setNotice('Focus block scheduled for now.')
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to schedule event.')
+      }
+    }
+
+  const handleDeleteEvent = async (calendarEvent: CalendarEvent) => {
+    try {
+      await deleteEvent(calendarEvent.id)
+      setEvents((current) => current.filter((item) => item.id !== calendarEvent.id))
+      setNotice('Schedule block removed.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to remove schedule block.')
+    }
+  }
+
+    const handleCreateDeadline = async (event: FormEvent) => {
+      event.preventDefault()
+      if (!newDeadlineTitle.trim() || !newDeadlineSource.trim() || !newDeadlineAt) return
+      try {
+        const deadline = await createDeadline({
+          title: newDeadlineTitle.trim(),
+          source: newDeadlineSource.trim(),
+          due_at: new Date(newDeadlineAt).toISOString(),
+        })
+        setDeadlines((current) => [...current, deadline].sort((a, b) => a.due_at.localeCompare(b.due_at)))
+        setNewDeadlineTitle('')
+        setNewDeadlineSource('')
+        setNewDeadlineAt('')
+        setNotice('Deadline added.')
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to create deadline.')
+      }
+    }
+
+    const handleDeadlineStatus = async (deadline: Deadline) => {
+      try {
+        const updated = await updateDeadline(deadline.id, deadline.status === 'completed' ? 'open' : 'completed')
+        setDeadlines((current) => current.map((item) => item.id === updated.id ? updated : item))
+        setNotice(updated.status === 'completed' ? 'Deadline completed.' : 'Deadline reopened.')
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to update deadline.')
+      }
+    }
+
+  const handleCreateReminder = async (event: FormEvent) => {
+        event.preventDefault()
+        if (!newReminderTitle.trim() || !newReminderAt) return
+        try {
+          const reminder = await createReminder(newReminderTitle.trim(), new Date(newReminderAt).toISOString())
+          setReminders((current) => [...current, reminder].sort((a, b) => a.remind_at.localeCompare(b.remind_at)))
+          setNewReminderTitle('')
+          setNewReminderAt('')
+          setNotice('In-app reminder added.')
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Unable to create reminder.')
+        }
+      }
+
+  const handleDismissReminder = async (reminder: Reminder) => {
+        try {
+          await dismissReminder(reminder.id)
+          setReminders((current) => current.filter((item) => item.id !== reminder.id))
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Unable to dismiss reminder.')
+      }
+  }
+
+  const handleCreateCourse = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!newCourseName.trim()) return
+    try {
+      const course = await createCourse(newCourseName.trim())
+      setCourses((current) => [course, ...current])
+      setNewCourseName('')
+      setNotice('Course added.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create course.')
+    }
+  }
+
+  const handleCreateStudyItem = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!newStudyItem.trim()) return
+    try {
+      const item = await createStudyItem(newStudyItem.trim(), studyCourse ? Number(studyCourse) : undefined)
+      setStudyItems((current) => [item, ...current])
+      setNewStudyItem('')
+      setNotice('Study topic added.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create study topic.')
+    }
+  }
+
+  const handleStudyStatus = async (item: StudyItem) => {
+    const nextStatus = item.status === 'completed' ? 'planned' : item.status === 'planned' ? 'in_progress' : 'completed'
+    try {
+      const updated = await updateStudyItem(item.id, nextStatus)
+      setStudyItems((current) => current.map((entry) => entry.id === updated.id ? updated : entry))
+      setNotice('Study topic updated.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update study topic.')
+    }
+  }
+
+  const handleCourseStatus = async (course: AcademicCourse) => {
+    const nextStatus = course.status === 'completed' ? 'active' : 'completed'
+    try {
+      const updated = await updateCourse(course.id, nextStatus)
+      setCourses((current) => current.map((entry) => entry.id === updated.id ? updated : entry))
+      setNotice('Course status updated.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update course.')
+    }
+  }
+
+  const handleEdit = async (task: Task) => {
+    if (!editingTitle.trim()) return
+    try {
+      const updated = await updateTask(task.id, {
+        title: editingTitle.trim(),
+        priority: Number(editingPriority),
+        due_at: editingDueAt ? new Date(editingDueAt).toISOString() : null,
+      })
+      setTasks((current) => current.map((item) => item.id === updated.id ? updated : item))
+      setEditingId(null)
+      setNotice('Task updated.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update task.')
+    }
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand"><span className="brand-mark">L</span><span>LIFEOS</span></div>
+        <p className="eyebrow">Personal operating system</p>
+        <nav aria-label="Primary navigation">
+          <a className="nav-item active" href="#dashboard">Overview <span>⌂</span></a>
+          <a className="nav-item" href="#tasks">Tasks <span>{openTasks}</span></a>
+          <a className="nav-item" href="#deadlines">Deadlines <span>{upcomingDeadlines.length}</span></a>
+        </nav>
+        <div className="sidebar-section">
+          <p className="eyebrow">Workspaces</p>
+          {['Career & resume', 'Academics', 'Research', 'Writing assistant'].map((item) => (
+            <div className="planned-item" key={item}><span className="status-dot" />{item}<small>Planned</small></div>
+          ))}
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+        <div className="sidebar-footer">Build 0.1 · Tasks foundation</div>
+      </aside>
 
-      <div className="ticks"></div>
+      <main className="main-content" id="dashboard">
+        <header className="topbar">
+          <div><p className="eyebrow">Tuesday, October 13</p><h1>Good morning.</h1><p className="subtitle">A clear view of what matters next.</p></div>
+          <div className="connection"><span className="status-dot online" /> API connected</div>
+        </header>
+        {error && <div className="alert error" role="alert">{error}<button onClick={() => void loadData()}>Retry</button></div>}
+        {notice && <div className="alert success" role="status">{notice}<button onClick={() => setNotice(null)} aria-label="Dismiss notification">×</button></div>}
+        <section className="stats-grid" aria-label="Workspace summary">
+          <article className="stat-card"><span className="stat-label">Open tasks</span><strong>{openTasks}</strong><span className="stat-note">across your workspace</span></article>
+          <article className="stat-card accent"><span className="stat-label">Upcoming</span><strong>{upcomingDeadlines.length}</strong><span className="stat-note">deadlines ahead</span></article>
+          <article className="stat-card warning"><span className="stat-label">Needs attention</span><strong>{overdueDeadlines.length}</strong><span className="stat-note">overdue deadlines</span></article>
+        </section>
+        <section className="reminder-strip" aria-label="Pending in-app reminders">
+          <div><p className="eyebrow">In-app reminders</p><strong>{reminders.length} pending</strong></div>
+          {reminders.slice(0, 3).map((reminder) => <div className="reminder-item" key={reminder.id}><span>{reminder.title}</span><small>{formatDate(reminder.remind_at)}</small><button onClick={() => void handleDismissReminder(reminder)} aria-label={`Dismiss ${reminder.title}`}>✓</button></div>)}
+          <form className="reminder-form" onSubmit={handleCreateReminder}>
+            <label className="sr-only" htmlFor="new-reminder">Reminder title</label>
+            <input id="new-reminder" value={newReminderTitle} onChange={(event) => setNewReminderTitle(event.target.value)} placeholder="Add reminder…" />
+            <label className="sr-only" htmlFor="reminder-at">Reminder time</label>
+            <input id="reminder-at" type="datetime-local" value={newReminderAt} onChange={(event) => setNewReminderAt(event.target.value)} />
+            <button type="submit" disabled={!newReminderTitle.trim() || !newReminderAt}>Add</button>
+          </form>
+        </section>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+        <div className="content-grid">
+          <section className="panel tasks-panel" id="tasks">
+            <div className="panel-heading"><div><p className="eyebrow">Focus list</p><h2>Tasks</h2></div><span className="count-badge">{visibleTasks.length}</span></div>
+            <form className="task-form task-create-form" onSubmit={handleCreateTask}>
+              <label className="sr-only" htmlFor="new-task">New task</label>
+              <input id="new-task" value={newTaskTitle} onChange={(event) => setNewTaskTitle(event.target.value)} placeholder="What needs to get done?" disabled={saving} />
+              <label className="sr-only" htmlFor="new-task-priority">Priority</label>
+              <select id="new-task-priority" value={newTaskPriority} onChange={(event) => setNewTaskPriority(event.target.value)} aria-label="Task priority">
+                <option value="1">High</option><option value="2">Normal</option><option value="3">Low</option>
+              </select>
+              <label className="sr-only" htmlFor="new-task-due">Task due date</label>
+              <input id="new-task-due" type="datetime-local" value={newTaskDueAt} onChange={(event) => setNewTaskDueAt(event.target.value)} aria-label="Task due date" />
+              <button className="primary-button" type="submit" disabled={saving || !newTaskTitle.trim()}>{saving ? 'Adding…' : 'Add task'}</button>
+            </form>
+            <label className="sr-only" htmlFor="task-search">Search tasks</label>
+            <input className="search-input" id="task-search" value={taskSearch} onChange={(event) => setTaskSearch(event.target.value)} placeholder="Search tasks…" />
+            <div className="filters" role="group" aria-label="Filter tasks">
+              {(['all', 'todo', 'in_progress', 'done'] as TaskFilter[]).map((value) => <button key={value} className={filter === value ? 'filter active' : 'filter'} onClick={() => setFilter(value)}>{value === 'all' ? 'All' : value === 'in_progress' ? 'In progress' : value === 'todo' ? 'To do' : 'Done'}</button>)}
+            </div>
+            {loading ? <p className="state">Loading your tasks…</p> : visibleTasks.length === 0 ? <p className="state">No tasks here yet. Add a small next step above.</p> : <ul className="task-list">{visibleTasks.map((task) => <li className={task.status === 'done' ? 'task done' : 'task'} key={task.id}>
+              <button className="check-button" onClick={() => void handleStatus(task)} aria-label={task.status === 'done' ? `Reopen ${task.title}` : `Complete ${task.title}`}>{task.status === 'done' ? '✓' : ''}</button>
+              {editingId === task.id ? <><input className="edit-input" value={editingTitle} autoFocus onChange={(event) => setEditingTitle(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void handleEdit(task); if (event.key === 'Escape') setEditingId(null) }} aria-label="Edit task title" /><select className="edit-select" value={editingPriority} onChange={(event) => setEditingPriority(event.target.value)} aria-label="Edit task priority"><option value="1">High</option><option value="2">Normal</option><option value="3">Low</option></select><input className="edit-date" type="datetime-local" value={editingDueAt} onChange={(event) => setEditingDueAt(event.target.value)} aria-label="Edit task due date" /><button className="filter active" onClick={() => void handleEdit(task)}>Save</button></> : <span className="task-title">{task.title}</span>}
+              {task.due_at && <small>{formatDate(task.due_at)}</small>}
+              {task.priority === 1 && <small className="priority-high">High</small>}
+              <button className="icon-button" onClick={() => { setEditingId(task.id); setEditingTitle(task.title); setEditingPriority(String(task.priority)); setEditingDueAt(task.due_at ? task.due_at.slice(0, 16) : '') }} aria-label={`Edit ${task.title}`}>✎</button>
+              <button className="icon-button" onClick={() => void handleArchive(task)} aria-label={`Archive ${task.title}`}>⌑</button>
+            </li>)}</ul>}
+          </section>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+          <section className="panel" id="deadlines">
+            <div className="panel-heading"><div><p className="eyebrow">Time sensitive</p><h2>Deadlines</h2></div><span className="count-badge">{upcomingDeadlines.length}</span></div>
+            <form className="deadline-form" onSubmit={handleCreateDeadline}>
+              <label className="sr-only" htmlFor="new-deadline">Deadline title</label>
+              <input id="new-deadline" value={newDeadlineTitle} onChange={(event) => setNewDeadlineTitle(event.target.value)} placeholder="Add a deadline…" />
+              <label className="sr-only" htmlFor="deadline-source">Deadline source</label>
+              <input id="deadline-source" value={newDeadlineSource} onChange={(event) => setNewDeadlineSource(event.target.value)} placeholder="Source" />
+              <label className="sr-only" htmlFor="deadline-at">Due date and time</label>
+              <input id="deadline-at" type="datetime-local" value={newDeadlineAt} onChange={(event) => setNewDeadlineAt(event.target.value)} />
+              <button className="primary-button" type="submit" disabled={!newDeadlineTitle.trim() || !newDeadlineSource.trim() || !newDeadlineAt}>Add</button>
+            </form>
+            {loading ? <p className="state">Loading deadlines…</p> : upcomingDeadlines.length === 0 && overdueDeadlines.length === 0 ? <p className="state">No open deadlines. You’re clear for now.</p> : <div className="deadline-list">{[...overdueDeadlines, ...upcomingDeadlines].map((deadline) => <article className={overdueDeadlines.includes(deadline) ? 'deadline overdue' : 'deadline'} key={deadline.id}><div className="deadline-marker" /><div><strong>{deadline.title}</strong><p>{deadline.source} · {formatDate(deadline.due_at)}</p></div><span className="deadline-label">{overdueDeadlines.includes(deadline) ? 'Overdue' : 'Upcoming'}</span><button className="filter" onClick={() => void handleDeadlineStatus(deadline)}>Complete</button></article>)}</div>}
+          </section>
+        </div>
+        <div className="content-grid lower-grid">
+          <section className="panel" id="projects">
+            <div className="panel-heading"><div><p className="eyebrow">Shared core</p><h2>Projects</h2></div><span className="count-badge">{activeProjects.length}</span></div>
+            <form className="task-form project-create-form" onSubmit={handleCreateProject}>
+              <label className="sr-only" htmlFor="new-project">New project</label>
+              <input id="new-project" value={newProjectName} onChange={(event) => setNewProjectName(event.target.value)} placeholder="Start a project…" />
+              <label className="sr-only" htmlFor="new-project-target">Project target date</label>
+              <input id="new-project-target" type="datetime-local" value={newProjectTarget} onChange={(event) => setNewProjectTarget(event.target.value)} aria-label="Project target date" />
+              <button className="primary-button" type="submit" disabled={!newProjectName.trim()}>Add project</button>
+            </form>
+            {activeProjects.length === 0 ? <p className="state">No active projects yet.</p> : <ul className="task-list">{activeProjects.map((project) => <li className="task" key={project.id}><span className="project-icon">◆</span><span className="task-title">{project.name}</span>{project.target_date && <small>{formatDate(project.target_date)}</small>}<button className="filter" onClick={() => void handleProjectStatus(project)}>Complete</button></li>)}</ul>}
+          </section>
+          <section className="panel" id="calendar">
+            <div className="panel-heading"><div><p className="eyebrow">Time blocks</p><h2>Schedule</h2></div><span className="count-badge">{upcomingEvents.length}</span></div>
+            <form className="task-form" onSubmit={handleCreateEvent}>
+              <label className="sr-only" htmlFor="new-event">New focus block</label>
+              <input id="new-event" value={newEventTitle} onChange={(event) => setNewEventTitle(event.target.value)} placeholder="Schedule a focus block…" />
+              <select value={newEventProject} onChange={(event) => setNewEventProject(event.target.value)} aria-label="Link to project">
+                <option value="">No project</option>
+                {activeProjects.map((project) => <option value={project.id} key={project.id}>{project.name}</option>)}
+              </select>
+              <button className="primary-button" type="submit" disabled={!newEventTitle.trim()}>Schedule</button>
+            </form>
+            {upcomingEvents.length === 0 ? <p className="state">No scheduled blocks yet.</p> : <div className="deadline-list">{upcomingEvents.map((event) => <article className="deadline" key={event.id}><div className="deadline-marker" /><div><strong>{event.title}</strong><p>{formatDate(event.start_at)} – {formatDate(event.end_at)}</p></div><button className="filter" onClick={() => void handleDeleteEvent(event)}>Remove</button></article>)}</div>}
+          </section>
+        </div>
+        <section className="panel academics-panel" id="academics">
+          <div className="panel-heading"><div><p className="eyebrow">Workspace</p><h2>Academics</h2></div><span className="count-badge">{studyItems.length}</span></div>
+          <div className="academic-layout">
+            <form className="task-form" onSubmit={handleCreateCourse}>
+              <label className="sr-only" htmlFor="new-course">Course name</label>
+              <input id="new-course" value={newCourseName} onChange={(event) => setNewCourseName(event.target.value)} placeholder="Add a course…" />
+              <button className="primary-button" type="submit" disabled={!newCourseName.trim()}>Add course</button>
+            </form>
+            <form className="task-form" onSubmit={handleCreateStudyItem}>
+              <label className="sr-only" htmlFor="new-study-item">Study topic</label>
+              <input id="new-study-item" value={newStudyItem} onChange={(event) => setNewStudyItem(event.target.value)} placeholder="Add a study topic…" />
+              <select value={studyCourse} onChange={(event) => setStudyCourse(event.target.value)} aria-label="Study course">
+                <option value="">No course</option>
+                {courses.map((course) => <option value={course.id} key={course.id}>{course.name}</option>)}
+              </select>
+              <button className="primary-button" type="submit" disabled={!newStudyItem.trim()}>Add topic</button>
+            </form>
+          </div>
+          <div className="academic-chips">{courses.map((course) => <button className={course.status === 'completed' ? 'academic-chip completed' : 'academic-chip'} onClick={() => void handleCourseStatus(course)} key={course.id}>{course.code ? `${course.code} · ` : ''}{course.name}</button>)}</div>
+          {studyItems.length === 0 ? <p className="state">Add a course or study topic to start your academic workspace.</p> : <ul className="task-list">{studyItems.slice(0, 5).map((item) => <li className={item.status === 'completed' ? 'task done' : 'task'} key={item.id}><button className="check-button" onClick={() => void handleStudyStatus(item)} aria-label={`Update ${item.title}`}>{item.status === 'completed' ? '✓' : ''}</button><span className="task-title">{item.title}</span><small>{courses.find((course) => course.id === item.course_id)?.name ?? 'General'} · {item.status.replace('_', ' ')}</small></li>)}</ul>}
+        </section>
+      </main>
+    </div>
   )
 }
 
