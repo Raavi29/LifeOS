@@ -51,6 +51,7 @@ helpers with overwrite protection.
 - Initial academics workspace for semester-labelled courses and study topics linked to tasks
 - Local text/Markdown/JSON note upload and semester organisation
 - Persistent semester registry with duplicate protection
+- Academic assignment and exam records with course/task/deadline links
 - Academic course completion and study-topic status progression
 - Sidebar navigation for all implemented dashboard sections; unavailable workspaces remain clearly marked Planned
 
@@ -60,8 +61,8 @@ helpers with overwrite protection.
   named migration step and compatibility test.
 - Backup/export/restore helpers and a documented user-facing PowerShell CLI exist.
 - No background/closed-browser notification delivery or full domain workspaces.
-- No audio recorder, transcription engine, automatic key-point extraction, assignments,
-  exams, or study analytics yet.
+- No audio recorder, transcription engine, automatic key-point extraction, or study
+  analytics yet.
 - No authenticated cross-device sync; the live SQLite file must remain local.
 - No reliable closed-browser notification mechanism.
 - No first user-facing Git checkpoint has been created for the current uncommitted work.

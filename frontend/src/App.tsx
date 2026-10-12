@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { archiveTask, createCourse, createDeadline, createEvent, createNote, createProject, createReminder, createSemester, createStudyItem, createTask, deleteEvent, dismissReminder, getCourses, getDeadlines, getEvents, getNotes, getProjects, getReminders, getSemesters, getStudyItems, getTasks, updateDeadline, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
-import type { AcademicCourse, AcademicNote, AcademicSemester, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task } from './api'
+import { archiveTask, createAssessment, createCourse, createDeadline, createEvent, createNote, createProject, createReminder, createSemester, createStudyItem, createTask, deleteEvent, dismissReminder, getAssessments, getCourses, getDeadlines, getEvents, getNotes, getProjects, getReminders, getSemesters, getStudyItems, getTasks, updateAssessment, updateDeadline, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
+import type { AcademicAssessment, AcademicCourse, AcademicNote, AcademicSemester, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task } from './api'
 import './App.css'
 
 type TaskFilter = 'all' | 'todo' | 'in_progress' | 'done'
@@ -19,6 +19,7 @@ function App() {
   const [studyItems, setStudyItems] = useState<StudyItem[]>([])
   const [notes, setNotes] = useState<AcademicNote[]>([])
   const [semesters, setSemesters] = useState<AcademicSemester[]>([])
+  const [assessments, setAssessments] = useState<AcademicAssessment[]>([])
   const [filter, setFilter] = useState<TaskFilter>('all')
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskPriority, setNewTaskPriority] = useState('2')
@@ -39,6 +40,10 @@ function App() {
   const [newSemester, setNewSemester] = useState('')
   const [newSemesterName, setNewSemesterName] = useState('')
   const [courseSemester, setCourseSemester] = useState('')
+  const [newAssessmentTitle, setNewAssessmentTitle] = useState('')
+  const [newAssessmentType, setNewAssessmentType] = useState<AcademicAssessment['assessment_type']>('assignment')
+  const [newAssessmentDueAt, setNewAssessmentDueAt] = useState('')
+  const [assessmentCourse, setAssessmentCourse] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingTitle, setEditingTitle] = useState('')
   const [editingPriority, setEditingPriority] = useState('2')
@@ -53,8 +58,8 @@ function App() {
     setLoading(true)
     setError(null)
     try {
-      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData] = await Promise.all([
-        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(),
+      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData] = await Promise.all([
+        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(),
       ])
       setTasks(taskData)
       setDeadlines(deadlineData)
@@ -65,6 +70,7 @@ function App() {
       setStudyItems(studyData)
       setNotes(noteData)
       setSemesters(semesterData)
+      setAssessments(assessmentData)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load LIFEOS data.')
     } finally {
@@ -315,6 +321,37 @@ function App() {
     }
   }
 
+  const handleCreateAssessment = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!newAssessmentTitle.trim() || !newAssessmentDueAt) return
+    try {
+      const assessment = await createAssessment({
+        title: newAssessmentTitle.trim(),
+        assessment_type: newAssessmentType,
+        due_at: new Date(newAssessmentDueAt).toISOString(),
+        course_id: assessmentCourse ? Number(assessmentCourse) : undefined,
+      })
+      setAssessments((current) => [...current, assessment].sort((a, b) => a.due_at.localeCompare(b.due_at)))
+      setNewAssessmentTitle('')
+      setNewAssessmentDueAt('')
+      setAssessmentCourse('')
+      setNotice('Academic assessment added.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create academic assessment.')
+    }
+  }
+
+  const handleAssessmentStatus = async (assessment: AcademicAssessment) => {
+    const nextStatus = assessment.status === 'completed' ? 'planned' : 'completed'
+    try {
+      const updated = await updateAssessment(assessment.id, nextStatus)
+      setAssessments((current) => current.map((item) => item.id === updated.id ? updated : item))
+      setNotice('Assessment status updated.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update assessment.')
+    }
+  }
+
   const handleStudyStatus = async (item: StudyItem) => {
     const nextStatus = item.status === 'completed' ? 'planned' : item.status === 'planned' ? 'in_progress' : 'completed'
     try {
@@ -495,7 +532,23 @@ function App() {
             <input id="new-semester" value={newSemesterName} onChange={(event) => setNewSemesterName(event.target.value)} placeholder="Add semester (e.g. 2026-27 Semester 1)…" />
             <button className="filter active" type="submit" disabled={!newSemesterName.trim()}>Add semester</button>
           </form>
+          <form className="task-form assessment-form" onSubmit={handleCreateAssessment}>
+            <label className="sr-only" htmlFor="new-assessment">Assignment or exam title</label>
+            <input id="new-assessment" value={newAssessmentTitle} onChange={(event) => setNewAssessmentTitle(event.target.value)} placeholder="Add an assignment or exam…" />
+            <select value={newAssessmentType} onChange={(event) => setNewAssessmentType(event.target.value as AcademicAssessment['assessment_type'])} aria-label="Assessment type">
+              <option value="assignment">Assignment</option>
+              <option value="exam">Exam</option>
+            </select>
+            <select value={assessmentCourse} onChange={(event) => setAssessmentCourse(event.target.value)} aria-label="Assessment course">
+              <option value="">No course</option>
+              {courses.map((course) => <option value={course.id} key={course.id}>{course.name}</option>)}
+            </select>
+            <label className="sr-only" htmlFor="assessment-due">Assessment due date and time</label>
+            <input id="assessment-due" type="datetime-local" value={newAssessmentDueAt} onChange={(event) => setNewAssessmentDueAt(event.target.value)} />
+            <button className="primary-button" type="submit" disabled={!newAssessmentTitle.trim() || !newAssessmentDueAt}>Add assessment</button>
+          </form>
           <div className="academic-chips">{courses.map((course) => <button className={course.status === 'completed' ? 'academic-chip completed' : 'academic-chip'} onClick={() => void handleCourseStatus(course)} key={course.id}>{course.code ? `${course.code} · ` : ''}{course.name}</button>)}</div>
+          {assessments.length > 0 && <div className="assessment-list"><p className="eyebrow">Assignments and exams</p>{assessments.slice(0, 6).map((assessment) => <article className={assessment.status === 'completed' ? 'deadline completed' : 'deadline'} key={assessment.id}><div className="deadline-marker" /><div><strong>{assessment.title}</strong><p>{assessment.assessment_type} · {courses.find((course) => course.id === assessment.course_id)?.name ?? 'General'} · {formatDate(assessment.due_at)}</p></div><button className="filter" onClick={() => void handleAssessmentStatus(assessment)}>{assessment.status === 'completed' ? 'Reopen' : 'Complete'}</button></article>)}</div>}
           {studyItems.length === 0 ? <p className="state">Add a course or study topic to start your academic workspace.</p> : <ul className="task-list">{studyItems.slice(0, 5).map((item) => <li className={item.status === 'completed' ? 'task done' : 'task'} key={item.id}><button className="check-button" onClick={() => void handleStudyStatus(item)} aria-label={`Update ${item.title}`}>{item.status === 'completed' ? '✓' : ''}</button><span className="task-title">{item.title}</span><small>{courses.find((course) => course.id === item.course_id)?.name ?? 'General'} · {item.status.replace('_', ' ')}</small></li>)}</ul>}
           <form className="note-upload-form" onSubmit={handleNoteUpload}>
             <label htmlFor="note-file">Upload notes</label>

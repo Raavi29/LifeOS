@@ -52,6 +52,17 @@ class StudyItemStatus(StrEnum):
     COMPLETED = "completed"
 
 
+class AssessmentType(StrEnum):
+    ASSIGNMENT = "assignment"
+    EXAM = "exam"
+
+
+class AssessmentStatus(StrEnum):
+    PLANNED = "planned"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+
+
 class Task(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     title: str
@@ -144,6 +155,19 @@ class AcademicNote(SQLModel, table=True):
     content: str
     semester: str | None = None
     course_id: int | None = Field(default=None, foreign_key="academiccourse.id")
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class AcademicAssessment(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str
+    assessment_type: AssessmentType
+    due_at: datetime
+    status: AssessmentStatus = Field(default=AssessmentStatus.PLANNED)
+    course_id: int | None = Field(default=None, foreign_key="academiccourse.id")
+    description: str | None = None
+    task_id: int | None = Field(default=None, foreign_key="task.id")
+    deadline_id: int | None = Field(default=None, foreign_key="deadline.id")
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -310,3 +334,29 @@ class SemesterCreate(SQLModel):
 
     _validate_start_date = field_validator("start_date")(require_utc)
     _validate_end_date = field_validator("end_date")(require_utc)
+
+
+class AssessmentCreate(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    assessment_type: AssessmentType
+    due_at: datetime
+    status: AssessmentStatus = AssessmentStatus.PLANNED
+    course_id: int | None = None
+    description: str | None = Field(default=None, max_length=2000)
+    task_id: int | None = None
+    deadline_id: int | None = None
+
+    _validate_due_at = field_validator("due_at")(require_utc)
+
+
+class AssessmentUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    assessment_type: AssessmentType | None = None
+    due_at: datetime | None = None
+    status: AssessmentStatus | None = None
+    course_id: int | None = None
+    description: str | None = Field(default=None, max_length=2000)
+    task_id: int | None = None
+    deadline_id: int | None = None
+
+    _validate_due_at = field_validator("due_at")(require_utc)

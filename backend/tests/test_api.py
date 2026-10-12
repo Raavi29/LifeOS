@@ -358,3 +358,27 @@ def test_academic_semesters_can_be_created_and_are_unique(client):
     duplicate = client.post("/api/academics/semesters", json={"name": "2026-27 Semester 1"})
     assert duplicate.status_code == 409
     assert client.get("/api/academics/semesters").json()[0]["name"] == "2026-27 Semester 1"
+
+
+def test_academic_assessments_support_course_links_filters_and_updates(client):
+    course = client.post("/api/academics/courses", json={"name": "Algorithms"}).json()
+    task = client.post("/api/tasks", json={"title": "Prepare algorithms submission"}).json()
+    assessment = client.post(
+        "/api/academics/assessments",
+        json={
+            "title": "Graph algorithms assignment",
+            "assessment_type": "assignment",
+            "due_at": "2026-10-20T10:00:00Z",
+            "course_id": course["id"],
+            "task_id": task["id"],
+        },
+    )
+    assert assessment.status_code == 201
+    assert assessment.json()["course_id"] == course["id"]
+    assert client.get(f"/api/academics/assessments?course_id={course['id']}").json()[0]["title"] == "Graph algorithms assignment"
+    updated = client.patch(
+        f"/api/academics/assessments/{assessment.json()['id']}",
+        json={"status": "completed"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["status"] == "completed"
