@@ -18,6 +18,7 @@ from .models import (
     AcademicCourse,
     AcademicNote,
     AcademicNoteCreate,
+    AcademicSemester,
     CourseCreate,
     CourseUpdate,
     CourseStatus,
@@ -36,6 +37,7 @@ from .models import (
     StudyItemCreate,
     StudyItemStatus,
     StudyItemUpdate,
+    SemesterCreate,
     utc_now,
 )
 
@@ -64,6 +66,28 @@ app.add_middleware(
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.post("/api/academics/semesters", response_model=AcademicSemester, status_code=201)
+def create_semester(
+    payload: SemesterCreate,
+    session: Session = Depends(get_session),
+) -> AcademicSemester:
+    existing = session.exec(
+        select(AcademicSemester).where(AcademicSemester.name == payload.name)
+    ).first()
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="Semester already exists")
+    semester = AcademicSemester.model_validate(payload)
+    session.add(semester)
+    session.commit()
+    session.refresh(semester)
+    return semester
+
+
+@app.get("/api/academics/semesters", response_model=list[AcademicSemester])
+def list_semesters(session: Session = Depends(get_session)) -> list[AcademicSemester]:
+    return list(session.exec(select(AcademicSemester).order_by(AcademicSemester.name)).all())
 
 
 @app.post("/api/tasks", response_model=Task, status_code=201)

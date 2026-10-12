@@ -88,6 +88,14 @@ export interface AcademicNote {
   created_at: string
 }
 
+export interface AcademicSemester {
+  id: number
+  name: string
+  start_date: string | null
+  end_date: string | null
+  created_at: string
+}
+
 const api = async <T>(path: string, options?: RequestInit): Promise<T> => {
   const response = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json', ...options?.headers },
@@ -130,8 +138,8 @@ export const createReminder = (title: string, remind_at: string, task_id?: numbe
 export const dismissReminder = (id: number) =>
   api<Reminder>(`/reminders/${id}/dismiss`, { method: 'POST' })
 export const getCourses = () => api<AcademicCourse[]>('/academics/courses')
-export const createCourse = (name: string, code?: string) =>
-  api<AcademicCourse>('/academics/courses', { method: 'POST', body: JSON.stringify({ name, code }) })
+export const createCourse = (name: string, code?: string, semester?: string) =>
+  api<AcademicCourse>('/academics/courses', { method: 'POST', body: JSON.stringify({ name, code, semester }) })
 export const updateCourse = (id: number, status: AcademicCourse['status']) =>
   api<AcademicCourse>(`/academics/courses/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
 export const getStudyItems = () => api<StudyItem[]>('/academics/study-items')
@@ -147,6 +155,9 @@ export const createNote = (payload: {
   semester?: string
   course_id?: number
 }) => api<AcademicNote>('/academics/notes', { method: 'POST', body: JSON.stringify(payload) })
+export const getSemesters = () => api<AcademicSemester[]>('/academics/semesters')
+export const createSemester = (name: string) =>
+  api<AcademicSemester>('/academics/semesters', { method: 'POST', body: JSON.stringify({ name }) })
 export const createEvent = (payload: {
   title: string
   start_at: string

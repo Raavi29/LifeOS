@@ -350,3 +350,11 @@ def test_academic_notes_are_persistent_and_filterable(client):
     assert note.status_code == 201
     assert client.get("/api/academics/notes?semester=Semester%201").json()[0]["title"] == "Graph algorithms"
     assert client.get(f"/api/academics/notes?course_id={course['id']}").json()[0]["content"].startswith("# Graphs")
+
+
+def test_academic_semesters_can_be_created_and_are_unique(client):
+    semester = client.post("/api/academics/semesters", json={"name": "2026-27 Semester 1"})
+    assert semester.status_code == 201
+    duplicate = client.post("/api/academics/semesters", json={"name": "2026-27 Semester 1"})
+    assert duplicate.status_code == 409
+    assert client.get("/api/academics/semesters").json()[0]["name"] == "2026-27 Semester 1"

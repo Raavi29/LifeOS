@@ -119,6 +119,14 @@ class AcademicCourse(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utc_now)
 
 
+class AcademicSemester(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    name: str = Field(index=True)
+    start_date: datetime | None = None
+    end_date: datetime | None = None
+    created_at: datetime = Field(default_factory=utc_now)
+
+
 class StudyItem(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     title: str
@@ -293,3 +301,12 @@ class AcademicNoteCreate(SQLModel):
     content: str = Field(min_length=1, max_length=1_000_000)
     semester: str | None = Field(default=None, max_length=100)
     course_id: int | None = None
+
+
+class SemesterCreate(SQLModel):
+    name: str = Field(min_length=1, max_length=100)
+    start_date: datetime | None = None
+    end_date: datetime | None = None
+
+    _validate_start_date = field_validator("start_date")(require_utc)
+    _validate_end_date = field_validator("end_date")(require_utc)

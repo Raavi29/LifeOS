@@ -10,7 +10,7 @@ from sqlmodel import Session, select
 
 from . import database
 from .database import DATABASE_PATH
-from .models import AcademicCourse, AcademicNote, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task
+from .models import AcademicCourse, AcademicNote, AcademicSemester, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task
 
 
 def _check_integrity(path: Path) -> None:
@@ -83,6 +83,10 @@ def export_json(destination: Path) -> Path:
             "notes": [
                 note.model_dump(mode="json")
                 for note in session.exec(select(AcademicNote)).all()
+            ],
+            "semesters": [
+                semester.model_dump(mode="json")
+                for semester in session.exec(select(AcademicSemester)).all()
             ],
         }
     destination.write_text(json.dumps(payload, indent=2), encoding="utf-8")
