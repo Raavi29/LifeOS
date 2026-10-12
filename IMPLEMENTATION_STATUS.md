@@ -72,6 +72,8 @@ helpers with overwrite protection.
   not enabled and requires explicit provider and permission boundaries.
 - Review-required agent prompt packages can be prepared locally without invoking a model.
 - Agent prompt-package history is persisted and reloadable from the API.
+- Initial Career & Opportunities workspace supports opportunity intake, deadlines, fit
+  notes, and application status progression.
 - No reliable closed-browser notification mechanism.
 - No first user-facing Git checkpoint has been created for the current uncommitted work.
 

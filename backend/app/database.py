@@ -7,7 +7,7 @@ from sqlmodel import Session, SQLModel, create_engine, text
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATABASE_PATH = PROJECT_ROOT / "data" / "lifeos.db"
 DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-CURRENT_SCHEMA_VERSION = 12
+CURRENT_SCHEMA_VERSION = 13
 
 engine = create_engine(
     f"sqlite:///{DATABASE_PATH}",
@@ -42,7 +42,7 @@ def init_db() -> None:
                 ),
                 {"version": CURRENT_SCHEMA_VERSION},
             )
-        elif existing_version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11):
+        elif existing_version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12):
             # Version 2 adds shared tables; version 3 adds archiving; version 4
             # adds deterministic recurring-task metadata.
             columns = connection.execute(text("PRAGMA table_info(task)")).fetchall()
@@ -65,6 +65,25 @@ def init_db() -> None:
             )
             connection.execute(
                 text("ALTER TABLE academicattachment ADD COLUMN topic VARCHAR(200)")
+            )
+            connection.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS opportunity (
+                        id INTEGER PRIMARY KEY,
+                        title VARCHAR(200) NOT NULL,
+                        organization VARCHAR(200) NOT NULL,
+                        opportunity_type VARCHAR(80) NOT NULL DEFAULT 'internship',
+                        source_url VARCHAR(1000),
+                        deadline_at DATETIME,
+                        status VARCHAR(30) NOT NULL DEFAULT 'saved',
+                        fit_notes VARCHAR(3000),
+                        follow_up_at DATETIME,
+                        created_at DATETIME NOT NULL,
+                        updated_at DATETIME NOT NULL
+                    )
+                    """
+                )
             )
             connection.execute(
                 text(

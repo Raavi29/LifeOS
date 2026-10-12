@@ -145,6 +145,20 @@ export interface AgentRun {
   created_at: string
 }
 
+export interface Opportunity {
+  id: number
+  title: string
+  organization: string
+  opportunity_type: string
+  source_url: string | null
+  deadline_at: string | null
+  status: 'saved' | 'qualified' | 'applied' | 'rejected' | 'closed'
+  fit_notes: string | null
+  follow_up_at: string | null
+  created_at: string
+  updated_at: string
+}
+
 const api = async <T>(path: string, options?: RequestInit): Promise<T> => {
   const response = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json', ...options?.headers },
@@ -238,6 +252,17 @@ export const updateAgentSkill = (id: number, active: boolean) =>
 export const createAgentRun = (skill_id: number, input_text: string) =>
   api<AgentRun>('/agent-runs', { method: 'POST', body: JSON.stringify({ skill_id, input_text }) })
 export const getAgentRuns = () => api<AgentRun[]>('/agent-runs')
+export const getOpportunities = () => api<Opportunity[]>('/opportunities')
+export const createOpportunity = (payload: {
+  title: string
+  organization: string
+  opportunity_type?: string
+  deadline_at?: string
+  source_url?: string
+  fit_notes?: string
+}) => api<Opportunity>('/opportunities', { method: 'POST', body: JSON.stringify(payload) })
+export const updateOpportunity = (id: number, status: Opportunity['status']) =>
+  api<Opportunity>(`/opportunities/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
 export const createEvent = (payload: {
   title: string
   start_at: string

@@ -470,3 +470,22 @@ def test_agent_run_requires_activation_and_returns_review_prompt_package(client)
     assert created.json()["status"] == "review_required"
     assert "Explain recursion." in created.json()["prompt_package"]
     assert client.get("/api/agent-runs").json()[0]["id"] == created.json()["id"]
+
+
+def test_opportunities_support_intake_filters_and_application_status(client):
+    created = client.post(
+        "/api/opportunities",
+        json={
+            "title": "Software Engineering Internship",
+            "organization": "Example Labs",
+            "opportunity_type": "internship",
+            "deadline_at": "2026-11-01T12:00:00Z",
+            "fit_notes": "Strong Python match; improve systems project evidence.",
+        },
+    )
+    assert created.status_code == 201
+    opportunity = created.json()
+    assert client.get("/api/opportunities?status=saved").json()[0]["id"] == opportunity["id"]
+    updated = client.patch(f"/api/opportunities/{opportunity['id']}", json={"status": "applied"})
+    assert updated.status_code == 200
+    assert updated.json()["status"] == "applied"

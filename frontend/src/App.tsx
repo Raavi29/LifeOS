@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { archiveTask, createAssessment, createAttachment, createAgentRun, createAgentSkill, createCourse, createDeadline, createEvent, createNote, createProject, createReminder, createSemester, createStudyItem, createTask, deleteEvent, dismissReminder, getAssessments, getAttachments, getAgentRuns, getAgentSkills, getCourses, getDeadlines, getEvents, getNotes, getProjects, getReminders, getSemesters, getStudyItems, getTasks, updateAssessment, updateAgentSkill, updateDeadline, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
-import type { AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentRun, AgentSkill, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task } from './api'
+import { archiveTask, createAssessment, createAttachment, createAgentRun, createAgentSkill, createCourse, createDeadline, createEvent, createNote, createOpportunity, createProject, createReminder, createSemester, createStudyItem, createTask, deleteEvent, dismissReminder, getAssessments, getAttachments, getAgentRuns, getAgentSkills, getCourses, getDeadlines, getEvents, getNotes, getOpportunities, getProjects, getReminders, getSemesters, getStudyItems, getTasks, updateAssessment, updateAgentSkill, updateDeadline, updateOpportunity, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
+import type { AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentRun, AgentSkill, CalendarEvent, Deadline, Opportunity, Project, Reminder, StudyItem, Task } from './api'
 import './App.css'
 
 type TaskFilter = 'all' | 'todo' | 'in_progress' | 'done'
@@ -23,6 +23,7 @@ function App() {
   const [attachments, setAttachments] = useState<AcademicAttachment[]>([])
   const [agentSkills, setAgentSkills] = useState<AgentSkill[]>([])
   const [agentRuns, setAgentRuns] = useState<AgentRun[]>([])
+  const [opportunities, setOpportunities] = useState<Opportunity[]>([])
   const [filter, setFilter] = useState<TaskFilter>('all')
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskPriority, setNewTaskPriority] = useState('2')
@@ -55,6 +56,10 @@ function App() {
   const [newSkillInstructions, setNewSkillInstructions] = useState('')
   const [selectedSkill, setSelectedSkill] = useState('')
   const [agentInput, setAgentInput] = useState('')
+  const [newOpportunityTitle, setNewOpportunityTitle] = useState('')
+  const [newOpportunityOrganization, setNewOpportunityOrganization] = useState('')
+  const [newOpportunityDeadline, setNewOpportunityDeadline] = useState('')
+  const [newOpportunityNotes, setNewOpportunityNotes] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingTitle, setEditingTitle] = useState('')
   const [editingPriority, setEditingPriority] = useState('2')
@@ -69,8 +74,8 @@ function App() {
     setLoading(true)
     setError(null)
     try {
-      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData, attachmentData, skillData, runData] = await Promise.all([
-        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(), getAttachments(), getAgentSkills(), getAgentRuns(),
+      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData, attachmentData, skillData, runData, opportunityData] = await Promise.all([
+        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(), getAttachments(), getAgentSkills(), getAgentRuns(), getOpportunities(),
       ])
       setTasks(taskData)
       setDeadlines(deadlineData)
@@ -85,6 +90,7 @@ function App() {
       setAttachments(attachmentData)
       setAgentSkills(skillData)
       setAgentRuns(runData)
+      setOpportunities(opportunityData)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load LIFEOS data.')
     } finally {
@@ -434,6 +440,38 @@ function App() {
     }
   }
 
+  const handleCreateOpportunity = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!newOpportunityTitle.trim() || !newOpportunityOrganization.trim()) return
+    try {
+      const opportunity = await createOpportunity({
+        title: newOpportunityTitle.trim(),
+        organization: newOpportunityOrganization.trim(),
+        deadline_at: newOpportunityDeadline ? new Date(newOpportunityDeadline).toISOString() : undefined,
+        fit_notes: newOpportunityNotes.trim() || undefined,
+      })
+      setOpportunities((current) => [...current, opportunity].sort((a, b) => (a.deadline_at ?? '').localeCompare(b.deadline_at ?? '')))
+      setNewOpportunityTitle('')
+      setNewOpportunityOrganization('')
+      setNewOpportunityDeadline('')
+      setNewOpportunityNotes('')
+      setNotice('Opportunity saved.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save opportunity.')
+    }
+  }
+
+  const handleOpportunityStatus = async (opportunity: Opportunity) => {
+    const statuses: Opportunity['status'][] = ['saved', 'qualified', 'applied', 'closed']
+    const nextStatus = statuses[(statuses.indexOf(opportunity.status) + 1) % statuses.length]
+    try {
+      const updated = await updateOpportunity(opportunity.id, nextStatus)
+      setOpportunities((current) => current.map((item) => item.id === updated.id ? updated : item))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update opportunity.')
+    }
+  }
+
   const handleStudyStatus = async (item: StudyItem) => {
     const nextStatus = item.status === 'completed' ? 'planned' : item.status === 'planned' ? 'in_progress' : 'completed'
     try {
@@ -487,7 +525,8 @@ function App() {
         <div className="sidebar-section">
           <p className="eyebrow">Workspaces</p>
           <a className="nav-item" href="#academics"><span className="status-dot online" />Academics <small>Open</small></a>
-          {['Career & resume', 'Research', 'Writing assistant'].map((item) => (
+          <a className="nav-item" href="#career"><span className="status-dot online" />Career & resume <small>Open</small></a>
+          {['Research', 'Writing assistant'].map((item) => (
             <div className="planned-item" key={item} aria-disabled="true"><span className="status-dot" />{item}<small>Planned</small></div>
           ))}
         </div>
@@ -587,6 +626,18 @@ function App() {
             {upcomingEvents.length === 0 ? <p className="state">No scheduled blocks yet.</p> : <div className="deadline-list">{upcomingEvents.map((event) => <article className="deadline" key={event.id}><div className="deadline-marker" /><div><strong>{event.title}</strong><p>{formatDate(event.start_at)} – {formatDate(event.end_at)}</p></div><button className="filter" onClick={() => void handleDeleteEvent(event)}>Remove</button></article>)}</div>}
           </section>
         </div>
+        <section className="panel career-panel" id="career">
+          <div className="panel-heading"><div><p className="eyebrow">Workspace</p><h2>Career & opportunities</h2></div><span className="count-badge">{opportunities.length}</span></div>
+          <form className="task-form" onSubmit={handleCreateOpportunity}>
+            <input value={newOpportunityTitle} onChange={(event) => setNewOpportunityTitle(event.target.value)} placeholder="Opportunity title…" aria-label="Opportunity title" />
+            <input value={newOpportunityOrganization} onChange={(event) => setNewOpportunityOrganization(event.target.value)} placeholder="Organization…" aria-label="Organization" />
+            <label className="sr-only" htmlFor="opportunity-deadline">Opportunity deadline</label>
+            <input id="opportunity-deadline" type="datetime-local" value={newOpportunityDeadline} onChange={(event) => setNewOpportunityDeadline(event.target.value)} />
+            <input value={newOpportunityNotes} onChange={(event) => setNewOpportunityNotes(event.target.value)} placeholder="Fit notes / next step…" aria-label="Opportunity fit notes" />
+            <button className="primary-button" type="submit" disabled={!newOpportunityTitle.trim() || !newOpportunityOrganization.trim()}>Save opportunity</button>
+          </form>
+          {opportunities.length === 0 ? <p className="state">Save internships, hackathons, research roles, and other opportunities here.</p> : <div className="deadline-list">{opportunities.slice(0, 8).map((opportunity) => <article className="deadline" key={opportunity.id}><div className="deadline-marker" /><div><strong>{opportunity.title}</strong><p>{opportunity.organization} · {opportunity.deadline_at ? formatDate(opportunity.deadline_at) : 'No deadline'}</p><small>{opportunity.fit_notes ?? 'No fit notes yet.'}</small></div><button className="filter" onClick={() => void handleOpportunityStatus(opportunity)}>{opportunity.status}</button></article>)}</div>}
+        </section>
         <section className="panel academics-panel" id="academics">
           <div className="panel-heading"><div><p className="eyebrow">Workspace</p><h2>Academics</h2></div><span className="count-badge">{studyItems.length}</span></div>
           <div className="academic-layout">
