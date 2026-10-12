@@ -71,6 +71,7 @@ helpers with overwrite protection.
   runtime or model provider is connected yet. Microsoft OneNote synchronization is also
   not enabled and requires explicit provider and permission boundaries.
 - Review-required agent prompt packages can be prepared locally without invoking a model.
+- Agent prompt-package history is persisted and reloadable from the API.
 - No reliable closed-browser notification mechanism.
 - No first user-facing Git checkpoint has been created for the current uncommitted work.
 

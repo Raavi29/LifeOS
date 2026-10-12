@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { archiveTask, createAssessment, createAttachment, createAgentRun, createAgentSkill, createCourse, createDeadline, createEvent, createNote, createProject, createReminder, createSemester, createStudyItem, createTask, deleteEvent, dismissReminder, getAssessments, getAttachments, getAgentSkills, getCourses, getDeadlines, getEvents, getNotes, getProjects, getReminders, getSemesters, getStudyItems, getTasks, updateAssessment, updateAgentSkill, updateDeadline, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
+import { archiveTask, createAssessment, createAttachment, createAgentRun, createAgentSkill, createCourse, createDeadline, createEvent, createNote, createProject, createReminder, createSemester, createStudyItem, createTask, deleteEvent, dismissReminder, getAssessments, getAttachments, getAgentRuns, getAgentSkills, getCourses, getDeadlines, getEvents, getNotes, getProjects, getReminders, getSemesters, getStudyItems, getTasks, updateAssessment, updateAgentSkill, updateDeadline, updateProject, updateStudyItem, updateCourse, updateTask } from './api'
 import type { AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentRun, AgentSkill, CalendarEvent, Deadline, Project, Reminder, StudyItem, Task } from './api'
 import './App.css'
 
@@ -69,8 +69,8 @@ function App() {
     setLoading(true)
     setError(null)
     try {
-      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData, attachmentData, skillData] = await Promise.all([
-        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(), getAttachments(), getAgentSkills(),
+      const [taskData, deadlineData, projectData, eventData, reminderData, courseData, studyData, noteData, semesterData, assessmentData, attachmentData, skillData, runData] = await Promise.all([
+        getTasks(), getDeadlines(), getProjects(), getEvents(), getReminders(), getCourses(), getStudyItems(), getNotes(), getSemesters(), getAssessments(), getAttachments(), getAgentSkills(), getAgentRuns(),
       ])
       setTasks(taskData)
       setDeadlines(deadlineData)
@@ -84,6 +84,7 @@ function App() {
       setAssessments(assessmentData)
       setAttachments(attachmentData)
       setAgentSkills(skillData)
+      setAgentRuns(runData)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load LIFEOS data.')
     } finally {
