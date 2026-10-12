@@ -85,6 +85,8 @@ export interface AcademicNote {
   content: string
   semester: string | null
   course_id: number | null
+  subject: string | null
+  topic: string | null
   created_at: string
 }
 
@@ -117,6 +119,8 @@ export interface AcademicAttachment {
   note_id: number
   semester: string | null
   course_id: number | null
+  subject: string | null
+  topic: string | null
   created_at: string
 }
 
@@ -178,6 +182,8 @@ export const createNote = (payload: {
   content: string
   semester?: string
   course_id?: number
+  subject?: string
+  topic?: string
 }) => api<AcademicNote>('/academics/notes', { method: 'POST', body: JSON.stringify(payload) })
 export const getAttachments = () => api<AcademicAttachment[]>('/academics/attachments')
 export const createAttachment = (payload: {
@@ -187,6 +193,8 @@ export const createAttachment = (payload: {
   title?: string
   semester?: string
   course_id?: number
+  subject?: string
+  topic?: string
 }) => api<AcademicAttachment>('/academics/attachments', { method: 'POST', body: JSON.stringify(payload) })
 export const getSemesters = () => api<AcademicSemester[]>('/academics/semesters')
 export const createSemester = (name: string) =>

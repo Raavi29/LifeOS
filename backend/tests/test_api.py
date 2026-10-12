@@ -392,11 +392,15 @@ def test_binary_note_attachments_support_any_file_type_and_download(client):
         "content_base64": base64.b64encode(b"not-a-real-pptx-but-preserved-bytes").decode(),
         "title": "Lecture slides",
         "semester": "2026-27 Semester 1",
+        "subject": "Algorithms",
+        "topic": "Graph traversal",
     }
     created = client.post("/api/academics/attachments", json=payload)
     assert created.status_code == 201
     attachment = created.json()
     assert attachment["size_bytes"] == len(b"not-a-real-pptx-but-preserved-bytes")
+    assert attachment["subject"] == "Algorithms"
+    assert attachment["topic"] == "Graph traversal"
     downloaded = client.get(f"/api/academics/attachments/{attachment['id']}")
     assert downloaded.status_code == 200
     assert downloaded.content == b"not-a-real-pptx-but-preserved-bytes"

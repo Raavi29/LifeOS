@@ -8,7 +8,7 @@ Last reviewed: 2026-10-13
 
 The repository has a React/Vite frontend, a FastAPI/SQLModel backend, a local SQLite
 path, a connected task/deadline dashboard, reproducible backend dependencies, and
-focused backend API tests. The persistence layer now records schema version 9 and
+focused backend API tests. The persistence layer now records schema version 10 and
 provides integrity-checked SQLite backup, portable JSON export, and atomic restore
 helpers with overwrite protection.
 
@@ -53,18 +53,21 @@ helpers with overwrite protection.
 - Persistent semester registry with duplicate protection
 - Academic assignment and exam records with course/task/deadline links
 - Arbitrary academic file attachments up to 15 MB with typed download support
+- Subject and topic metadata required for newly uploaded academic notes/files
 - Academic course completion and study-topic status progression
 - Sidebar navigation for all implemented dashboard sections; unavailable workspaces remain clearly marked Planned
 
 ## Known limitations
 
-- Schema transitions through version 9 are implemented; future schema changes require a
+- Schema transitions through version 10 are implemented; future schema changes require a
   named migration step and compatibility test.
 - Backup/export/restore helpers and a documented user-facing PowerShell CLI exist.
 - No background/closed-browser notification delivery or full domain workspaces.
 - No audio recorder, OCR/document parsing, transcription engine, automatic key-point
   extraction, or study analytics yet.
 - No authenticated cross-device sync; the live SQLite file must remain local.
+- No agent runtime for uploaded teaching/resume/career/assignment skills and no Microsoft
+  OneNote synchronization yet; both require explicit provider and permission boundaries.
 - No reliable closed-browser notification mechanism.
 - No first user-facing Git checkpoint has been created for the current uncommitted work.
 
