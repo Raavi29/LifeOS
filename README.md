@@ -2,12 +2,51 @@
 
 LIFEOS is a modular personal productivity application. The first vertical slice provides persistent tasks and deadlines through a FastAPI + SQLite backend and a React dashboard.
 
-## Windows PowerShell setup
+## Requirements
 
-From `C:\Users\raavi\Projects\lifeos`:
+- Python 3.11 or newer
+- Node.js 20.19+ or 22.12+ (with npm)
+- Git
+
+## Quick start
+
+The scripts in `scripts/` create `.venv`, install the backend requirements and the
+frontend packages from the lockfile, and start the app. They never touch `data/` or an
+existing database.
+
+Windows PowerShell, from the repository root:
 
 ```powershell
-# Backend environment (the repository already uses .venv locally)
+.\scripts\setup.ps1   # once, and again after pulling new dependencies
+.\scripts\dev.ps1     # development: http://localhost:5173 with auto-reload
+.\scripts\start.ps1   # everyday use: one process at http://127.0.0.1:8000
+.\scripts\check.ps1   # tests, build, lint and whitespace checks
+```
+
+If PowerShell blocks the scripts, allow local scripts for your account once with
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
+Linux and macOS (also WSL and Git Bash), from the repository root:
+
+```bash
+scripts/setup.sh
+scripts/dev.sh
+scripts/start.sh
+scripts/check.sh
+```
+
+Development mode runs the API on `127.0.0.1:8000` and the Vite dev server on
+`http://localhost:5173`, which proxies `/api` to the API. Everyday mode builds the
+dashboard into `frontend/dist` and serves it from the API process, so only one
+terminal and one URL are needed. Both bind to `127.0.0.1` only; do not expose the
+API publicly.
+
+## Manual setup
+
+Windows PowerShell:
+
+```powershell
+py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 
 # Terminal 1: start the API
@@ -15,7 +54,22 @@ From `C:\Users\raavi\Projects\lifeos`:
 
 # Terminal 2: start the frontend
 Set-Location frontend
-npm install
+npm ci
+npm run dev
+```
+
+Linux and macOS:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r backend/requirements.txt
+
+# Terminal 1: start the API
+.venv/bin/python -m uvicorn backend.app.main:app --reload
+
+# Terminal 2: start the frontend
+cd frontend
+npm ci
 npm run dev
 ```
 
@@ -30,9 +84,13 @@ npm run build
 npm run lint
 ```
 
+On Linux and macOS use `.venv/bin/python -m pytest backend/tests`, or run
+`scripts/check.sh` for everything at once. The same backend tests, frontend build and
+lint also run on GitHub Actions for every push to `master` and every pull request.
+
 The API accepts date/time values as ISO 8601 strings. Instants should include a UTC offset, for example `2026-10-13T12:30:00Z`. The local SQLite database is created at `data\lifeos.db` and is excluded from Git.
 
-The persistence layer records schema version 15 and includes integrity-checked backup,
+The persistence layer records schema version 17 and includes integrity-checked backup,
 portable JSON export, and atomic restore helpers. Restore requires a new destination
 path; it will not overwrite an existing database implicitly. The live SQLite file must
 not be synchronized directly between devices.

@@ -159,7 +159,7 @@ def init_db() -> None:
             connection.execute(
                 text(
                     """
-                    CREATE TABLE IF NOT EXISTS academic_attachment (
+                    CREATE TABLE IF NOT EXISTS academicattachment (
                         id INTEGER PRIMARY KEY,
                         filename VARCHAR(255) NOT NULL,
                         media_type VARCHAR(150) NOT NULL,
@@ -192,7 +192,7 @@ def init_db() -> None:
             connection.execute(
                 text(
                     """
-                    CREATE TABLE IF NOT EXISTS academic_course (
+                    CREATE TABLE IF NOT EXISTS academiccourse (
                         id INTEGER PRIMARY KEY,
                         name VARCHAR NOT NULL,
                         code VARCHAR,
@@ -206,7 +206,7 @@ def init_db() -> None:
             connection.execute(
                 text(
                     """
-                    CREATE TABLE IF NOT EXISTS study_item (
+                    CREATE TABLE IF NOT EXISTS studyitem (
                         id INTEGER PRIMARY KEY,
                         title VARCHAR NOT NULL,
                         item_type VARCHAR NOT NULL DEFAULT 'topic',
@@ -221,7 +221,7 @@ def init_db() -> None:
             connection.execute(
                 text(
                     """
-                    CREATE TABLE IF NOT EXISTS academic_assessment (
+                    CREATE TABLE IF NOT EXISTS academicassessment (
                         id INTEGER PRIMARY KEY,
                         title VARCHAR NOT NULL,
                         assessment_type VARCHAR NOT NULL,
