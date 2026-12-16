@@ -621,3 +621,90 @@ def test_exam_preparation_supports_subject_and_status(client):
     updated = client.patch(f"/api/exam-preparation/{exam['id']}", json={"status": "active"})
     assert updated.status_code == 200
     assert updated.json()["status"] == "active"
+
+
+def test_schema_migration_creates_no_orphan_tables(tmp_path, monkeypatch):
+    test_engine = create_engine(
+        f"sqlite:///{tmp_path / 'upgrade.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    SQLModel.metadata.create_all(test_engine)
+    monkeypatch.setattr(database, "engine", test_engine)
+    with test_engine.begin() as connection:
+        connection.execute(
+            database.text(
+                """
+                CREATE TABLE schema_version (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    version INTEGER NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+        )
+        connection.execute(
+            database.text(
+                "INSERT INTO schema_version (id, version, updated_at) "
+                "VALUES (1, 16, CURRENT_TIMESTAMP)"
+            )
+        )
+
+    database.init_db()
+
+    with test_engine.connect() as connection:
+        tables = {
+            row[0]
+            for row in connection.execute(
+                database.text("SELECT name FROM sqlite_master WHERE type = 'table'")
+            )
+        }
+    expected = set(SQLModel.metadata.tables) | {"schema_version"}
+    assert tables == expected
+
+
+@pytest.fixture
+def built_frontend(tmp_path, monkeypatch):
+    from backend.app import main
+
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><title>LIFEOS</title>", encoding="utf-8")
+    (dist / "assets" / "app.js").write_text("console.log('ok')", encoding="utf-8")
+    (tmp_path / "secret.txt").write_text("outside dist", encoding="utf-8")
+    monkeypatch.setattr(main, "FRONTEND_DIST", dist)
+    return dist
+
+
+def test_built_dashboard_is_served_alongside_api(client, built_frontend):
+    index = client.get("/")
+    assert index.status_code == 200
+    assert "LIFEOS" in index.text
+
+    asset = client.get("/assets/app.js")
+    assert asset.status_code == 200
+    assert "console.log" in asset.text
+
+    # Client-side routes fall back to the dashboard shell.
+    assert "LIFEOS" in client.get("/academics").text
+
+    # API routes keep working and unknown API paths stay JSON 404s.
+    assert client.get("/api/health").json() == {"status": "ok"}
+    missing = client.get("/api/does-not-exist")
+    assert missing.status_code == 404
+    assert missing.json() == {"detail": "Not Found"}
+
+
+def test_dashboard_serving_does_not_leave_dist(client, built_frontend):
+    response = client.get("/..%2Fsecret.txt")
+    assert "outside dist" not in response.text
+    response = client.get("/assets/..%2F..%2Fsecret.txt")
+    assert "outside dist" not in response.text
+
+
+def test_unbuilt_dashboard_reports_how_to_build(client, tmp_path, monkeypatch):
+    from backend.app import main
+
+    monkeypatch.setattr(main, "FRONTEND_DIST", tmp_path / "missing")
+    response = client.get("/")
+    assert response.status_code == 404
+    assert "npm run build" in response.json()["detail"]

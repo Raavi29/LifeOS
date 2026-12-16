@@ -1,6 +1,6 @@
 ﻿# LIFEOS implementation status
 
-Last reviewed: 2026-10-13
+Last reviewed: 2026-12-16
 
 ## Current milestone
 
@@ -14,12 +14,15 @@ helpers with overwrite protection.
 
 ## Verified baseline
 
-- Git branch: `master`
-- Git history: one initial scaffold commit
-- Backend tests: `21 passed` with `.\.venv\Scripts\python.exe -m pytest backend\tests -q`
+- Git branch: `master` (setup and run tooling on `claude/complete-setup`)
+- Backend tests: `36 passed` with `.venv/bin/python -m pytest backend/tests -q`
+  (Python 3.13, Linux)
 - Frontend build: passed with `npm run build`
 - Frontend lint: passed without warnings
 - `git diff --check`: passed
+- `scripts/setup.sh` from a clean checkout, `scripts/dev.sh`, and `scripts/start.sh`
+  verified on Linux; the PowerShell scripts mirror them but were not run on Windows
+  in this review
 
 ## Implemented
 
@@ -60,6 +63,14 @@ helpers with overwrite protection.
 - Initial Clubs & Extracurriculars workspace with organization, category, role, dates,
   notes, source link, and lifecycle status
 - Review-first Writing & LinkedIn workspace with local voice samples and draft posts
+- One-command setup, development, everyday-start, and check scripts for Windows
+  PowerShell (`scripts/*.ps1`) and Linux/macOS (`scripts/*.sh`)
+- Built dashboard served by the API process (`frontend/dist`) for single-process
+  local use at `http://127.0.0.1:8000`, with path-traversal protection and tests
+- GitHub Actions CI running backend tests, frontend build, and lint
+- Upgrade path from schema 1–16 no longer creates unused `academic_attachment`,
+  `academic_course`, `study_item`, and `academic_assessment` tables; databases that
+  already have these empty tables keep them untouched
 
 ## Known limitations
 
@@ -82,7 +93,6 @@ helpers with overwrite protection.
 - Initial Competitive Exam Preparation workspace supports exam plans by subject, target
   date, next action, and lifecycle status.
 - No reliable closed-browser notification mechanism.
-- No first user-facing Git checkpoint has been created for the current uncommitted work.
 
 ## Next highest-priority milestone
 

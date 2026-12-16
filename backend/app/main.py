@@ -3,13 +3,14 @@ import base64
 import binascii
 from datetime import timedelta
 import os
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session, select
 
-from .database import get_session, init_db
+from .database import PROJECT_ROOT, get_session, init_db
 from .models import (
     Deadline,
     DeadlineCreate,
@@ -1005,3 +1006,27 @@ def list_academic_notes(
     if topic is not None:
         statement = statement.where(AcademicNote.topic == topic)
     return list(session.exec(statement).all())
+
+
+# Built dashboard (frontend/dist) served by the API process, so `npm run build`
+# followed by one uvicorn command gives a complete local app on one port.
+# Registered last so every /api route above takes precedence.
+FRONTEND_DIST = Path(os.getenv("LIFEOS_FRONTEND_DIST", PROJECT_ROOT / "frontend" / "dist"))
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def serve_frontend(full_path: str) -> FileResponse:
+    if full_path == "api" or full_path.startswith("api/"):
+        raise HTTPException(status_code=404, detail="Not Found")
+    dist = FRONTEND_DIST.resolve()
+    index = dist / "index.html"
+    if not index.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Dashboard not built. Run `npm run build` in frontend/ or use the Vite dev server.",
+        )
+    if full_path:
+        candidate = (dist / full_path).resolve()
+        if candidate.is_relative_to(dist) and candidate.is_file():
+            return FileResponse(candidate)
+    return FileResponse(index)
