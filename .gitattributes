@@ -1,0 +1,4 @@
+# Shell scripts must keep LF endings to run on Linux, macOS, WSL and Git Bash.
+*.sh text eol=lf
+# PowerShell scripts use Windows line endings.
+*.ps1 text eol=crlf
