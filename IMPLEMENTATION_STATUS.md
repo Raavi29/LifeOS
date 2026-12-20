@@ -14,7 +14,7 @@ helpers with overwrite protection.
 
 ## Verified baseline
 
-- Git branch: `master` (setup and run tooling on `claude/complete-setup`)
+- Git branch: `master`
 - Backend tests: `36 passed` with `.venv/bin/python -m pytest backend/tests -q`
   (Python 3.13, Linux)
 - Frontend build: passed with `npm run build`
