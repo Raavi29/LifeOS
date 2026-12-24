@@ -10,7 +10,7 @@ from sqlmodel import Session, select
 
 from . import database
 from .database import DATABASE_PATH
-from .models import AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentRun, AgentSkill, CalendarEvent, Deadline, ExamPreparation, ExtracurricularRecord, LinkedInDraft, Opportunity, Project, ResearchRecord, Reminder, StudyItem, Task, WritingVoiceSample
+from .models import AcademicAssessment, AcademicAttachment, AcademicCourse, AcademicNote, AcademicSemester, AgentRun, AgentSkill, CalendarEvent, Deadline, ExamPreparation, ExtracurricularRecord, LinkedInDraft, Opportunity, Project, ResearchRecord, Reminder, StudyItem, StudySession, Task, WritingVoiceSample
 
 
 def _check_integrity(path: Path) -> None:
@@ -44,17 +44,13 @@ def backup_database(destination: Path) -> Path:
     return destination
 
 
-def export_json(destination: Path) -> Path:
-    """Export supported user records in a portable, human-readable JSON format."""
-    destination = destination.resolve()
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    if destination.exists():
-        raise FileExistsError(f"Export already exists: {destination}")
-
+def export_payload() -> dict[str, Any]:
+    """Every supported record as plain JSON values. File contents are not included."""
     with Session(database.engine) as session:
         payload: dict[str, Any] = {
             "format": "lifeos-json",
             "version": 1,
+            "schema_version": database.CURRENT_SCHEMA_VERSION,
             "exported_at": datetime.now(timezone.utc).isoformat(),
             "tasks": [task.model_dump(mode="json") for task in session.exec(select(Task)).all()],
             "deadlines": [
@@ -155,9 +151,84 @@ def export_json(destination: Path) -> Path:
                 draft.model_dump(mode="json")
                 for draft in session.exec(select(LinkedInDraft)).all()
             ],
+            "study_sessions": [
+                entry.model_dump(mode="json")
+                for entry in session.exec(select(StudySession)).all()
+            ],
         }
-    destination.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return payload
+
+
+def export_json(destination: Path) -> Path:
+    """Export supported user records in a portable, human-readable JSON format."""
+    destination = destination.resolve()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.exists():
+        raise FileExistsError(f"Export already exists: {destination}")
+    destination.write_text(json.dumps(export_payload(), indent=2), encoding="utf-8")
     return destination
+
+
+class NotALifeosBackup(ValueError):
+    """The file is not a LIFEOS database this version can read."""
+
+
+def check_backup_file(path: Path) -> int:
+    """Return the schema version of a LIFEOS backup, or explain why it can't be used."""
+    with path.open("rb") as handle:
+        if handle.read(16) != b"SQLite format 3\x00":
+            raise NotALifeosBackup("This file is not a LIFEOS backup (.sqlite3).")
+    connection = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+    try:
+        if connection.execute("PRAGMA integrity_check").fetchone() != ("ok",):
+            raise NotALifeosBackup("This backup is damaged, so it was not used.")
+        tables = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        }
+        if not {"schema_version", "task", "deadline"} <= tables:
+            raise NotALifeosBackup("This is a database, but not one made by LIFEOS.")
+        row = connection.execute("SELECT version FROM schema_version WHERE id = 1").fetchone()
+    except sqlite3.DatabaseError as exc:
+        raise NotALifeosBackup("This backup is damaged, so it was not used.") from exc
+    finally:
+        connection.close()
+    if row is None or not isinstance(row[0], int):
+        raise NotALifeosBackup("This backup has no version number, so it was not used.")
+    if row[0] > database.CURRENT_SCHEMA_VERSION:
+        raise NotALifeosBackup("This backup was made by a newer version of LIFEOS. Update first.")
+    return row[0]
+
+
+def _copy_over_live(source: Path, live: Path) -> None:
+    # SQLite's backup runs inside one transaction: the live file has either all of the
+    # old records or all of the new ones, never a mix.
+    source_connection = sqlite3.connect(source)
+    live_connection = sqlite3.connect(live, timeout=15)
+    try:
+        source_connection.backup(live_connection)
+    finally:
+        live_connection.close()
+        source_connection.close()
+
+
+def replace_live_database(source: Path) -> Path:
+    """Replace the live records with a checked backup, keeping a copy of the old ones."""
+    check_backup_file(source)
+    live = database.live_database_path()
+    if live is None:
+        raise ValueError("There is no database file to replace.")
+    safety_copy = database.copy_before("restore")
+    if safety_copy is None:
+        raise ValueError("The current records could not be copied, so nothing was replaced.")
+    _check_integrity(safety_copy)
+    try:
+        _copy_over_live(source, live)
+        database.init_db()
+    except Exception:
+        _copy_over_live(safety_copy, live)
+        raise
+    return safety_copy
 
 
 def restore_database(source: Path, destination: Path = DATABASE_PATH) -> Path:

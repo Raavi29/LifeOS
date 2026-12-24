@@ -74,6 +74,7 @@ Run backend checks from the repository root:
 Run frontend checks from `frontend/`:
 
 ```powershell
+npm test
 npm run build
 npm run lint
 ```

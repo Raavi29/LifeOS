@@ -1,167 +1,107 @@
-# LIFEOS
+# LifeOS
 
-LIFEOS is a modular personal productivity application. The first vertical slice provides persistent tasks and deadlines through a FastAPI + SQLite backend and a React dashboard.
+One place for a student's whole week: tasks, deadlines, classes, assignments, exams,
+applications, research and notes. It runs on your own computer and keeps everything in one
+file there. There is no account and no cloud.
 
-## Requirements
+![Today: a tear-off calendar page beside the day's list](docs/today.png)
 
-- Python 3.11 or newer
-- Node.js 20.19+ or 22.12+ (with npm)
-- Git
+![The month, printed like a wall calendar](docs/calendar.png)
 
-## Quick start
+The records in these pictures are made up.
 
-The scripts in `scripts/` create `.venv`, install the backend requirements and the
-frontend packages from the lockfile, and start the app. They never touch `data/` or an
-existing database.
+## What it does
 
-Windows PowerShell, from the repository root:
+| Page | What you can do there |
+| --- | --- |
+| Today | See what is late, what is due today and the next seven days. Add a task, block time, set a reminder. |
+| Calendar | Month and week views of everything that has a date, whichever page it was added on. Overlapping blocks are refused. |
+| Tasks | Priorities, tags, projects, daily or weekly repeats, an archive, and deadlines set by other people. |
+| Projects | A target date, a link, the tasks that belong to it and how many are done. |
+| Studies | Semesters, courses, assignments and exams, topics, study time with a 14-day chart, notes, and files up to 15 MB. |
+| Exams | Entrance and competitive exams by subject, days left, next step, time studied. |
+| Career | Internships, hackathons and scholarships, moved from saved to applied to finished. |
+| Research, Activities | Next steps for research. Clubs and roles, with a "copy as text for your CV" button. |
+| Writing, Prompts | Post drafts to copy when ready. Reusable instructions joined with your question, to paste into any assistant. |
+| Your data | Download a backup or JSON, restore a backup. |
+
+The search box looks through every page at once, including the text of notes.
+
+## What it does not do
+
+- It never posts, applies or sends anything for you, and it calls no AI service.
+- Reminders show up while LifeOS is open. It cannot notify a phone or a closed browser.
+- It has no sign-in, so it only listens on your own computer. Don't put it on the internet.
+- It does not sync between devices. Move a backup instead of the live file.
+- It keeps PDFs and photos as they are. It does not read the text inside them.
+
+## Start it
+
+You need Python 3.11 or newer, Node.js 22.18 or newer, and Git.
+
+Windows PowerShell, from the project folder:
 
 ```powershell
-.\scripts\setup.ps1   # once, and again after pulling new dependencies
-.\scripts\dev.ps1     # development: http://localhost:5173 with auto-reload
-.\scripts\start.ps1   # everyday use: one process at http://127.0.0.1:8000
-.\scripts\check.ps1   # tests, build, lint and whitespace checks
+.\scripts\setup.ps1   # once, and again after an update
+.\scripts\start.ps1   # then open http://127.0.0.1:8000
 ```
 
-If PowerShell blocks the scripts, allow local scripts for your account once with
-`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+If PowerShell blocks the scripts, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 
-Linux and macOS (also WSL and Git Bash), from the repository root:
+Linux, macOS, WSL or Git Bash:
 
 ```bash
 scripts/setup.sh
-scripts/dev.sh
 scripts/start.sh
-scripts/check.sh
 ```
 
-Development mode runs the API on `127.0.0.1:8000` and the Vite dev server on
-`http://localhost:5173`, which proxies `/api` to the API. Everyday mode builds the
-dashboard into `frontend/dist` and serves it from the API process, so only one
-terminal and one URL are needed. Both bind to `127.0.0.1` only; do not expose the
-API publicly.
+For development, `scripts/dev.sh` (or `dev.ps1`) runs the API on port 8000 and the page on
+<http://localhost:5173>, both reloading as you edit.
 
-## Manual setup
+## Your records
 
-Windows PowerShell:
+Everything is in `data/lifeos.db`, which Git ignores. Set `LIFEOS_DATA_DIR` to keep it in
+another folder.
 
-```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+- **Backup:** Your data, then "Download a backup". It is a complete copy with uploaded files,
+  checked before you get it.
+- **Restore:** same page. The file is checked first, and a copy of what you have now goes to
+  `data/backups/` before anything is replaced. If a restore fails, the old records are put back.
+- **Upgrades:** when a new version changes the database, the old file is copied to
+  `data/backups/` first and then upgraded in place.
 
-# Terminal 1: start the API
-.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --reload
-
-# Terminal 2: start the frontend
-Set-Location frontend
-npm ci
-npm run dev
-```
-
-Linux and macOS:
+The same is available from a terminal, for example when the page won't open:
 
 ```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r backend/requirements.txt
-
-# Terminal 1: start the API
-.venv/bin/python -m uvicorn backend.app.main:app --reload
-
-# Terminal 2: start the frontend
-cd frontend
-npm ci
-npm run dev
+.venv/bin/python -m backend.app.cli backup data/backups/my-copy.sqlite3
+.venv/bin/python -m backend.app.cli export data/backups/my-copy.json
+.venv/bin/python -m backend.app.cli restore data/backups/my-copy.sqlite3 data/restored.sqlite3
 ```
 
-Open the Vite URL shown in the terminal, usually `http://localhost:5173`.
+On Windows use `.\.venv\Scripts\python.exe`. These commands never overwrite a file.
 
-## Tests and checks
+## How it is built
 
-```powershell
-.\.venv\Scripts\python.exe -m pytest backend\tests
-Set-Location frontend
-npm run build
-npm run lint
+- **Server:** Python, FastAPI and SQLModel over SQLite, in `backend/app/`.
+  `models.py` has the tables and what each request may contain, `main.py` the routes for each
+  page, `records.py` delete, search and the combined calendar feed, `data_tools.py` backup and
+  restore, `database.py` the connection and the upgrade steps.
+- **Page:** React 19 and TypeScript with Vite, no component library, in `frontend/src/`.
+  `kinds.ts` describes every kind of record and its form, so one dialog edits all of them.
+  `store.tsx` holds the records, `api.ts` talks to the server, `dates.ts` does the date sums,
+  `screens/` has one file per page.
+- **Dates:** the server only accepts times with an offset and stores UTC. The page shows them
+  in your own time zone. A date without a time means "by the end of that day".
+- **Safety without a sign-in:** the server listens on `127.0.0.1` and refuses changes that come
+  from other websites.
+
+## Tests
+
+```bash
+scripts/check.sh     # or .\scripts\check.ps1
 ```
 
-On Linux and macOS use `.venv/bin/python -m pytest backend/tests`, or run
-`scripts/check.sh` for everything at once. The same backend tests, frontend build and
-lint also run on GitHub Actions for every push to `master` and every pull request.
-
-The API accepts date/time values as ISO 8601 strings. Instants should include a UTC offset, for example `2026-10-13T12:30:00Z`. The local SQLite database is created at `data\lifeos.db` and is excluded from Git.
-
-The persistence layer records schema version 17 and includes integrity-checked backup,
-portable JSON export, and atomic restore helpers. Restore requires a new destination
-path; it will not overwrite an existing database implicitly. The live SQLite file must
-not be synchronized directly between devices.
-
-Use the local persistence CLI from the repository root when you need a manual recovery
-point:
-
-```powershell
-.\.venv\Scripts\python.exe -m backend.app.cli backup data\backups\lifeos-2026-10-13.sqlite3
-.\.venv\Scripts\python.exe -m backend.app.cli export data\backups\lifeos-2026-10-13.json
-.\.venv\Scripts\python.exe -m backend.app.cli restore data\backups\lifeos-2026-10-13.sqlite3 data\restored.sqlite3
-```
-
-Backup and export destinations must not already exist. Restore validates the source
-before copying and refuses to replace an existing destination. To make a restored
-database live, stop the API, preserve the current `data\lifeos.db`, and then place
-the validated restored file at that path before restarting the API.
-
-Tasks can be searched and safely archived; archiving hides a task from the default
-list without deleting its record. Calendar events reject overlapping time ranges with
-HTTP 409 so fixed commitments are not silently double-booked.
-
-Tasks can be created and edited with priority and an optional UTC due date from the
-dashboard.
-
-Projects can be created with an optional UTC target date and can be completed or
-reopened from the dashboard.
-
-Tasks may use `recurrence_rule` values `daily` or `weekly` together with a UTC
-`due_at`. `POST /api/tasks/{id}/generate-next` creates the next occurrence and is
-duplicate-safe.
-
-Reminders currently support explicit **in-app** delivery only. They appear when the
-dashboard is open and can be dismissed; the application does not claim to deliver
-notifications while the browser is closed.
-
-The academics workspace supports a persistent semester registry, semester-labelled courses,
-study topics linked to the shared task core, assignment/exam tracking linked to courses and
-optional shared tasks or deadlines, and local uploads of text, images, PDFs, presentations,
-documents, spreadsheets, archives, and other files up to 15 MB. Every uploaded note or file records a subject, topic, and optional course link for organization. Binary files are preserved
-in SQLite and can be downloaded with their original media type; automatic OCR, document
-parsing, transcription, and key-point extraction are not implemented yet.
-
-The planned agent layer will load user-provided skill/instruction packs as versioned,
-untrusted configuration and require review before writing notes or external content.
-Microsoft OneNote synchronization is not enabled yet; adding it requires an explicit
-Microsoft Graph sign-in flow and notebook/page mapping rather than storing credentials locally.
-
-The local agent-skill registry currently stores reviewed instruction text for manual skills
-such as teaching assistant, resume editor, career advisor, and assignment helper. Skills
-start inactive and are never treated as executable code.
-
-The agent workbench can prepare a review-required prompt package from an activated skill
-and a user request. It does not call Claude or another model yet; configure a provider
-and explicit consent boundary before adding model execution. Prompt packages are persisted
-locally and reload with the dashboard.
-
-The first Career & Opportunities workspace supports saving opportunities, deadlines,
-fit notes, and a transparent status progression from saved to qualified, applied, and
-closed. It does not invent acceptance probabilities.
-
-The Research & Projects workspace tracks research ideas and active work by area, target
-date, next action, source link, notes, and an explicit lifecycle status.
-
-Competitive Exam Preparation tracks exams by subject, target date, next action, and
-planned/active/paused/completed status.
-
-Clubs & Extracurriculars tracks activities by organization, category, role, dates,
-notes, source link, and planned/active/paused/completed status. It is a local tracker;
-it does not automatically submit applications or publish activity updates.
-
-The Writing & LinkedIn workspace stores voice samples and review-first LinkedIn drafts.
-Drafts can include event context and references to uploaded media, but no external
-LinkedIn connection, automatic posting, or model-generated writing is enabled.
+This runs 54 server tests (each on its own temporary database), 6 date tests in Indian time,
+the type check, the build and the linter. GitHub runs the same on every push.
+`AGENTS.md` has the rules for changing the project and `IMPLEMENTATION_STATUS.md` says what is
+finished.

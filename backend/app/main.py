@@ -4,12 +4,15 @@ import binascii
 from datetime import timedelta
 import os
 from pathlib import Path
+from urllib.parse import quote, urlsplit
 
-from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
+from . import data_tools, records, study_time
 from .database import PROJECT_ROOT, get_session, init_db
 from .models import (
     Deadline,
@@ -56,6 +59,7 @@ from .models import (
     LinkedInDraftUpdate,
     AcademicNote,
     AcademicNoteCreate,
+    AcademicNoteUpdate,
     AcademicSemester,
     CourseCreate,
     CourseUpdate,
@@ -67,6 +71,7 @@ from .models import (
     Reminder,
     ReminderCreate,
     ReminderStatus,
+    ReminderUpdate,
     Task,
     TaskCreate,
     TaskStatus,
@@ -76,6 +81,7 @@ from .models import (
     StudyItemStatus,
     StudyItemUpdate,
     SemesterCreate,
+    SemesterUpdate,
     utc_now,
     WritingVoiceSample,
     WritingVoiceSampleCreate,
@@ -93,7 +99,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="LIFEOS API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="LIFEOS API", version="1.0.0", lifespan=lifespan)
 MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024
 app.add_middleware(
     CORSMiddleware,
@@ -102,6 +108,32 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def refuse_other_websites(request: Request, call_next) -> Response:
+    """There is no sign-in, so a page on another site must not be able to change records.
+
+    Browsers always send Origin with a cross-site write. Command-line tools send none.
+    """
+    origin = request.headers.get("origin")
+    if origin and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        same_site = urlsplit(origin).netloc == request.headers.get("host")
+        if not same_site and origin not in allowed_origins():
+            return JSONResponse({"detail": "Requests from other websites are refused"}, 403)
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    return response
+
+
+@app.exception_handler(IntegrityError)
+async def report_empty_required_field(_: Request, __: IntegrityError) -> JSONResponse:
+    return JSONResponse({"detail": "A required field was left empty"}, 422)
+
+
+app.include_router(records.router)
+app.include_router(study_time.router)
+app.include_router(data_tools.router)
 
 
 @app.get("/api/health")
@@ -240,6 +272,37 @@ def list_semesters(session: Session = Depends(get_session)) -> list[AcademicSeme
     return list(session.exec(select(AcademicSemester).order_by(AcademicSemester.name)).all())
 
 
+@app.patch("/api/academics/semesters/{semester_id}", response_model=AcademicSemester)
+def update_semester(
+    semester_id: int,
+    payload: SemesterUpdate,
+    session: Session = Depends(get_session),
+) -> AcademicSemester:
+    semester = session.get(AcademicSemester, semester_id)
+    if semester is None:
+        raise HTTPException(status_code=404, detail="Semester not found")
+    changes = payload.model_dump(exclude_unset=True)
+    start_date = changes.get("start_date", semester.start_date)
+    end_date = changes.get("end_date", semester.end_date)
+    if start_date and end_date and records.as_utc(end_date) < records.as_utc(start_date):
+        raise HTTPException(status_code=422, detail="end_date must be on or after start_date")
+    old_name, new_name = semester.name, changes.get("name", semester.name)
+    if new_name != old_name:
+        if session.exec(select(AcademicSemester).where(AcademicSemester.name == new_name)).first():
+            raise HTTPException(status_code=409, detail="Semester already exists")
+        # Courses, notes and files refer to a semester by its name.
+        for table in (AcademicCourse, AcademicNote, AcademicAttachment):
+            for linked in session.exec(select(table).where(table.semester == old_name)).all():
+                linked.semester = new_name
+                session.add(linked)
+    for key, value in changes.items():
+        setattr(semester, key, value)
+    session.add(semester)
+    session.commit()
+    session.refresh(semester)
+    return semester
+
+
 def attachment_read(attachment: AcademicAttachment) -> AcademicAttachmentRead:
     return AcademicAttachmentRead.model_validate(attachment)
 
@@ -301,7 +364,8 @@ def download_attachment(attachment_id: int, session: Session = Depends(get_sessi
     return Response(
         content=attachment.data,
         media_type=attachment.media_type,
-        headers={"Content-Disposition": f'attachment; filename="{attachment.filename}"'},
+        # RFC 6266 form, so names in Hindi or with quotes download correctly.
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(attachment.filename, safe='')}"},
     )
 
 
@@ -576,6 +640,8 @@ def update_assessment(
 
 @app.post("/api/tasks", response_model=Task, status_code=201)
 def create_task(payload: TaskCreate, session: Session = Depends(get_session)) -> Task:
+    if payload.project_id is not None and session.get(Project, payload.project_id) is None:
+        raise HTTPException(status_code=400, detail="Linked project not found")
     task = Task.model_validate(payload)
     session.add(task)
     session.commit()
@@ -588,6 +654,8 @@ def list_tasks(
     status: TaskStatus | None = Query(default=None),
     search: str | None = Query(default=None, min_length=1, max_length=100),
     include_archived: bool = Query(default=False),
+    project_id: int | None = Query(default=None),
+    tag: str | None = Query(default=None, min_length=1, max_length=30),
     session: Session = Depends(get_session),
 ) -> list[Task]:
     statement = select(Task).order_by(Task.created_at.desc())
@@ -596,8 +664,13 @@ def list_tasks(
     if not include_archived:
         statement = statement.where(Task.archived.is_(False))
     if search is not None:
-        statement = statement.where(Task.title.contains(search))
-    return list(session.exec(statement).all())
+        statement = statement.where(Task.title.icontains(search, autoescape=True))
+    if project_id is not None:
+        statement = statement.where(Task.project_id == project_id)
+    tasks = list(session.exec(statement).all())
+    if tag is not None:
+        tasks = [task for task in tasks if tag.lower() in task.tags.split(", ")]
+    return tasks
 
 
 @app.get("/api/tasks/{task_id}", response_model=Task)
@@ -618,6 +691,8 @@ def update_task(
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
     changes = payload.model_dump(exclude_unset=True)
+    if changes.get("project_id") is not None and session.get(Project, changes["project_id"]) is None:
+        raise HTTPException(status_code=400, detail="Linked project not found")
     for key, value in changes.items():
         setattr(task, key, value)
     task.updated_at = utc_now()
@@ -666,6 +741,8 @@ def generate_next_task(task_id: int, session: Session = Depends(get_session)) ->
         description=source.description,
         priority=source.priority,
         due_at=next_due,
+        project_id=source.project_id,
+        tags=source.tags,
         recurrence_rule=source.recurrence_rule,
         recurrence_parent_id=parent_id,
     )
@@ -778,7 +855,7 @@ def create_event(
     if conflict is not None:
         raise HTTPException(
             status_code=409,
-            detail=f"Event conflicts with existing event {conflict.id}",
+            detail=f"This overlaps with “{conflict.title}”. Pick another time.",
         )
     event = CalendarEvent.model_validate(payload)
     session.add(event)
@@ -821,7 +898,7 @@ def update_event(
         )
     ).first()
     if conflict is not None:
-        raise HTTPException(status_code=409, detail=f"Event conflicts with existing event {conflict.id}")
+        raise HTTPException(status_code=409, detail=f"This overlaps with “{conflict.title}”. Pick another time.")
     for key, value in changes.items():
         setattr(event, key, value)
     session.add(event)
@@ -864,6 +941,23 @@ def list_reminders(
     if status is not None:
         statement = statement.where(Reminder.status == status)
     return list(session.exec(statement).all())
+
+
+@app.patch("/api/reminders/{reminder_id}", response_model=Reminder)
+def update_reminder(
+    reminder_id: int,
+    payload: ReminderUpdate,
+    session: Session = Depends(get_session),
+) -> Reminder:
+    reminder = session.get(Reminder, reminder_id)
+    if reminder is None:
+        raise HTTPException(status_code=404, detail="Reminder not found")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(reminder, key, value)
+    session.add(reminder)
+    session.commit()
+    session.refresh(reminder)
+    return reminder
 
 
 @app.post("/api/reminders/{reminder_id}/dismiss", response_model=Reminder)
@@ -1006,6 +1100,26 @@ def list_academic_notes(
     if topic is not None:
         statement = statement.where(AcademicNote.topic == topic)
     return list(session.exec(statement).all())
+
+
+@app.patch("/api/academics/notes/{note_id}", response_model=AcademicNote)
+def update_academic_note(
+    note_id: int,
+    payload: AcademicNoteUpdate,
+    session: Session = Depends(get_session),
+) -> AcademicNote:
+    note = session.get(AcademicNote, note_id)
+    if note is None:
+        raise HTTPException(status_code=404, detail="Note not found")
+    changes = payload.model_dump(exclude_unset=True)
+    if changes.get("course_id") is not None and session.get(AcademicCourse, changes["course_id"]) is None:
+        raise HTTPException(status_code=400, detail="Linked course not found")
+    for key, value in changes.items():
+        setattr(note, key, value)
+    session.add(note)
+    session.commit()
+    session.refresh(note)
+    return note
 
 
 # Built dashboard (frontend/dist) served by the API process, so `npm run build`

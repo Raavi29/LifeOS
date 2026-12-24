@@ -10,6 +10,30 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def clean_tags(value: str | None) -> str | None:
+    """Store tags as a tidy comma-separated list: lower case, no '#', no repeats."""
+    if value is None:
+        return None
+    tags: list[str] = []
+    for part in value.split(","):
+        tag = " ".join(part.replace("#", " ").lower().split())
+        if tag and tag not in tags:
+            tags.append(tag)
+    if len(tags) > 10 or any(len(tag) > 30 for tag in tags):
+        raise ValueError("Use at most 10 tags of up to 30 characters each")
+    return ", ".join(tags)
+
+
+def web_link(value: str | None) -> str | None:
+    """Only http(s) links are stored, because the dashboard turns them into links."""
+    if value is None or not value.strip():
+        return None
+    value = value.strip()
+    if not value.lower().startswith(("http://", "https://")):
+        raise ValueError("Links must start with http:// or https://")
+    return value
+
+
 def require_utc(value: datetime | None) -> datetime | None:
     if value is not None and value.tzinfo is None:
         raise ValueError("Date/time values must include a UTC offset, such as Z")
@@ -74,6 +98,8 @@ class Task(SQLModel, table=True):
     recurrence_parent_id: int | None = Field(default=None, foreign_key="task.id")
     priority: int = Field(default=2, ge=1, le=3)
     due_at: datetime | None = None
+    project_id: int | None = Field(default=None, foreign_key="project.id")
+    tags: str = Field(default="", max_length=400)
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
 
@@ -95,6 +121,8 @@ class Project(SQLModel, table=True):
     description: str | None = None
     status: ProjectStatus = Field(default=ProjectStatus.ACTIVE)
     target_date: datetime | None = None
+    link_url: str | None = Field(default=None, max_length=1000)
+    tags: str = Field(default="", max_length=400)
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
 
@@ -193,7 +221,7 @@ class AcademicAttachmentRead(SQLModel):
     filename: str
     media_type: str
     size_bytes: int
-    note_id: int
+    note_id: int | None
     semester: str | None
     course_id: int | None
     subject: str | None
@@ -250,7 +278,10 @@ class TaskCreate(SQLModel):
     priority: int = Field(default=2, ge=1, le=3)
     due_at: datetime | None = None
     recurrence_rule: str | None = Field(default=None, max_length=20)
+    project_id: int | None = None
+    tags: str = Field(default="", max_length=400)
 
+    _clean_tags = field_validator("tags")(clean_tags)
     _validate_due_at = field_validator("due_at")(require_utc)
 
     @field_validator("recurrence_rule")
@@ -269,7 +300,10 @@ class TaskUpdate(SQLModel):
     status: TaskStatus | None = None
     archived: bool | None = None
     recurrence_rule: str | None = Field(default=None, max_length=20)
+    project_id: int | None = None
+    tags: str | None = Field(default=None, max_length=400)
 
+    _clean_tags = field_validator("tags")(clean_tags)
     _validate_due_at = field_validator("due_at")(require_utc)
 
     @field_validator("recurrence_rule")
@@ -307,7 +341,11 @@ class ProjectCreate(SQLModel):
     description: str | None = Field(default=None, max_length=2000)
     status: ProjectStatus = ProjectStatus.ACTIVE
     target_date: datetime | None = None
+    link_url: str | None = Field(default=None, max_length=1000)
+    tags: str = Field(default="", max_length=400)
 
+    _check_link = field_validator("link_url")(web_link)
+    _clean_tags = field_validator("tags")(clean_tags)
     _validate_target_date = field_validator("target_date")(require_utc)
 
 
@@ -316,7 +354,11 @@ class ProjectUpdate(SQLModel):
     description: str | None = Field(default=None, max_length=2000)
     status: ProjectStatus | None = None
     target_date: datetime | None = None
+    link_url: str | None = Field(default=None, max_length=1000)
+    tags: str | None = Field(default=None, max_length=400)
 
+    _check_link = field_validator("link_url")(web_link)
+    _clean_tags = field_validator("tags")(clean_tags)
     _validate_target_date = field_validator("target_date")(require_utc)
 
 
@@ -400,6 +442,32 @@ class AcademicNoteCreate(SQLModel):
     course_id: int | None = None
     subject: str = Field(default="Uncategorized", max_length=120)
     topic: str = Field(default="Uncategorized", max_length=200)
+
+
+class AcademicNoteUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    content: str | None = Field(default=None, min_length=1, max_length=1_000_000)
+    semester: str | None = Field(default=None, max_length=100)
+    course_id: int | None = None
+    subject: str | None = Field(default=None, min_length=1, max_length=120)
+    topic: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class ReminderUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    remind_at: datetime | None = None
+    status: ReminderStatus | None = None
+
+    _validate_remind_at = field_validator("remind_at")(require_utc)
+
+
+class SemesterUpdate(SQLModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    start_date: datetime | None = None
+    end_date: datetime | None = None
+
+    _validate_start_date = field_validator("start_date")(require_utc)
+    _validate_end_date = field_validator("end_date")(require_utc)
 
 
 class SemesterCreate(SQLModel):
@@ -501,6 +569,7 @@ class OpportunityCreate(SQLModel):
     fit_notes: str | None = Field(default=None, max_length=3000)
     follow_up_at: datetime | None = None
 
+    _check_link = field_validator("source_url")(web_link)
     _validate_deadline = field_validator("deadline_at")(require_utc)
     _validate_follow_up = field_validator("follow_up_at")(require_utc)
 
@@ -515,6 +584,7 @@ class OpportunityUpdate(SQLModel):
     fit_notes: str | None = Field(default=None, max_length=3000)
     follow_up_at: datetime | None = None
 
+    _check_link = field_validator("source_url")(web_link)
     _validate_deadline = field_validator("deadline_at")(require_utc)
     _validate_follow_up = field_validator("follow_up_at")(require_utc)
 
@@ -548,6 +618,7 @@ class ResearchCreate(SQLModel):
     source_url: str | None = Field(default=None, max_length=1000)
     notes: str | None = Field(default=None, max_length=5000)
 
+    _check_link = field_validator("source_url")(web_link)
     _validate_target = field_validator("target_date")(require_utc)
 
 
@@ -560,6 +631,7 @@ class ResearchUpdate(SQLModel):
     source_url: str | None = Field(default=None, max_length=1000)
     notes: str | None = Field(default=None, max_length=5000)
 
+    _check_link = field_validator("source_url")(web_link)
     _validate_target = field_validator("target_date")(require_utc)
 
 
@@ -637,6 +709,7 @@ class ExtracurricularCreate(SQLModel):
     notes: str | None = Field(default=None, max_length=5000)
     source_url: str | None = Field(default=None, max_length=1000)
 
+    _check_link = field_validator("source_url")(web_link)
     _validate_start = field_validator("start_date")(require_utc)
     _validate_end = field_validator("end_date")(require_utc)
 
@@ -652,6 +725,7 @@ class ExtracurricularUpdate(SQLModel):
     notes: str | None = Field(default=None, max_length=5000)
     source_url: str | None = Field(default=None, max_length=1000)
 
+    _check_link = field_validator("source_url")(web_link)
     _validate_start = field_validator("start_date")(require_utc)
     _validate_end = field_validator("end_date")(require_utc)
 
@@ -698,3 +772,36 @@ class LinkedInDraftUpdate(SQLModel):
     event_context: str | None = Field(default=None, max_length=5_000)
     media_references: str | None = Field(default=None, max_length=2_000)
     status: LinkedInDraftStatus | None = None
+
+
+class StudySession(SQLModel, table=True):
+    """Time actually spent studying, for a course, an exam, or neither."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    minutes: int = Field(ge=1, le=1440)
+    studied_at: datetime
+    course_id: int | None = Field(default=None, foreign_key="academiccourse.id")
+    exam_id: int | None = Field(default=None, foreign_key="exampreparation.id")
+    note: str | None = Field(default=None, max_length=500)
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
+class StudySessionCreate(SQLModel):
+    minutes: int = Field(ge=1, le=1440)
+    studied_at: datetime
+    course_id: int | None = None
+    exam_id: int | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+    _validate_studied_at = field_validator("studied_at")(require_utc)
+
+
+class StudySessionUpdate(SQLModel):
+    minutes: int | None = Field(default=None, ge=1, le=1440)
+    studied_at: datetime | None = None
+    course_id: int | None = None
+    exam_id: int | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+    _validate_studied_at = field_validator("studied_at")(require_utc)

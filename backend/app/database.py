@@ -1,13 +1,18 @@
+import os
+import sqlite3
 from collections.abc import Generator
+from datetime import datetime, timezone
 from pathlib import Path
 
+from sqlalchemy import Connection
 from sqlmodel import Session, SQLModel, create_engine, text
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DATABASE_PATH = PROJECT_ROOT / "data" / "lifeos.db"
+# Set LIFEOS_DATA_DIR to keep the records somewhere other than the project folder.
+DATABASE_PATH = Path(os.getenv("LIFEOS_DATA_DIR", PROJECT_ROOT / "data")).resolve() / "lifeos.db"
 DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-CURRENT_SCHEMA_VERSION = 17
+CURRENT_SCHEMA_VERSION = 18
 
 engine = create_engine(
     f"sqlite:///{DATABASE_PATH}",
@@ -15,7 +20,81 @@ engine = create_engine(
 )
 
 
+def live_database_path() -> Path | None:
+    """The file behind the engine, or None for an in-memory database."""
+    name = engine.url.database
+    return Path(name).resolve() if name and name != ":memory:" else None
+
+
+def automatic_backups_dir() -> Path | None:
+    path = live_database_path()
+    return path.parent / "backups" if path else None
+
+
+def copy_before(reason: str) -> Path | None:
+    """Keep a copy of the live file before something changes it in bulk."""
+    path = live_database_path()
+    folder = automatic_backups_dir()
+    if path is None or folder is None or not path.exists():
+        return None
+    folder.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+    destination = folder / f"before-{reason}-{stamp}.sqlite3"
+    source = sqlite3.connect(path)
+    target = sqlite3.connect(destination)
+    try:
+        source.backup(target)
+    finally:
+        target.close()
+        source.close()
+    return destination
+
+
+def stored_schema_version() -> int | None:
+    with engine.connect() as connection:
+        known = connection.execute(
+            text("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'")
+        ).first()
+        if known is None:
+            return None
+        return connection.execute(
+            text("SELECT version FROM schema_version WHERE id = 1")
+        ).scalar_one_or_none()
+
+
+def add_missing_columns(connection: Connection, table: str, columns: dict[str, str]) -> None:
+    existing = {row[1] for row in connection.execute(text(f"PRAGMA table_info({table})"))}
+    for name, definition in columns.items():
+        if name not in existing:
+            connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {definition}"))
+
+
+def migrate_to_18_project_links_tags_and_study_time(connection: Connection) -> None:
+    """Tasks gain a project and tags, projects gain a link and tags.
+
+    The new `studysession` table is created by `create_all`. Every new column has a
+    default, so records written by older versions stay valid and nothing is rewritten.
+    """
+    add_missing_columns(
+        connection,
+        "task",
+        {"project_id": "INTEGER", "tags": "VARCHAR(400) NOT NULL DEFAULT ''"},
+    )
+    add_missing_columns(
+        connection,
+        "project",
+        {"link_url": "VARCHAR(1000)", "tags": "VARCHAR(400) NOT NULL DEFAULT ''"},
+    )
+
+
 def init_db() -> None:
+    before = stored_schema_version()
+    if before is not None and before > CURRENT_SCHEMA_VERSION:
+        raise RuntimeError(
+            f"Unsupported database schema version {before}; expected {CURRENT_SCHEMA_VERSION}"
+        )
+    if before is not None and before < CURRENT_SCHEMA_VERSION:
+        copy_before(f"schema-{CURRENT_SCHEMA_VERSION}")
     SQLModel.metadata.create_all(engine)
     with engine.begin() as connection:
         connection.execute(
@@ -42,7 +121,7 @@ def init_db() -> None:
                 ),
                 {"version": CURRENT_SCHEMA_VERSION},
             )
-        elif existing_version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16):
+        elif existing_version in range(1, CURRENT_SCHEMA_VERSION):
             # Version 2 adds shared tables; version 3 adds archiving; version 4
             # adds deterministic recurring-task metadata.
             columns = connection.execute(text("PRAGMA table_info(task)")).fetchall()
@@ -284,6 +363,7 @@ def init_db() -> None:
                     """
                 )
             )
+            migrate_to_18_project_links_tags_and_study_time(connection)
             connection.execute(
                 text(
                     """
